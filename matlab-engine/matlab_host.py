@@ -61,7 +61,10 @@ def standard_roots():
 
 
 def valid_root(root):
-    return any((root / 'bin' / exe).is_file() for exe in ('matlab.exe', 'matlab')) and (root / 'extern/engines/python').is_dir()
+    try:
+        return any((root / 'bin' / exe).is_file() for exe in ('matlab.exe', 'matlab')) and (root / 'extern/engines/python').is_dir()
+    except OSError:
+        return False  # A stale/unreadable registry entry is not an installation.
 
 
 def discover(root=None):
@@ -168,4 +171,4 @@ def open_engine():
         engine.quit()
         if isinstance(exc, MatlabSetupError):
             raise
-        raise MatlabSetupError('MATLAB started, but the scoring preflight failed. This project needs licensed Signal Processing Toolbox and Statistics and Machine Learning Toolbox. See the MATLAB error above.') from exc
+        raise MatlabSetupError('MATLAB started, but face scoring preflight failed. Check the project function path and the MATLAB error above; the face-only scorer uses base MATLAB.') from exc

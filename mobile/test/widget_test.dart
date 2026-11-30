@@ -46,7 +46,7 @@ void main() {
     await tester.ensureVisible(find.text('Create your vault'));
     await tester.tap(find.text('Create your vault'));
     await tester.pumpAndSettle();
-    expect(find.text('Your body.\nYour permission.'), findsOneWidget);
+    expect(find.text('Your face.\nYour permission.'), findsOneWidget);
     final consentButton = find.widgetWithText(
       FilledButton,
       'I’m in. Create my vault.',

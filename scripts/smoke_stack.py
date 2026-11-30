@@ -31,7 +31,7 @@ async def run(base, output='docs/stack-smoke.json'):
         try:
             denied = await client.get('/api/v1/vault', headers=headers)
             assert denied.status_code == 401
-            result = await client.post('/api/v1/enroll/hand/start', headers=headers, json={'user_id': data['id']})
+            result = await client.post('/api/v1/enroll/face/start', headers=headers, json={'user_id': data['id']})
             result.raise_for_status()
             session = result.json()
             jpeg = io.BytesIO()

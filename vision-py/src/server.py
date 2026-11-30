@@ -11,7 +11,7 @@ class VisionService(rpc.VisionServicer):
         self.pool = TrackerPool(os.getenv("MODEL_DIR", "vision-py/models"))
 
     def Extract(self, request, context):
-        if request.layer not in ("face", "body", "hand") or len(request.jpeg) > 300_000:
+        if request.layer != "face" or len(request.jpeg) > 300_000:
             context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Invalid frame")
         try:
             value = self.pool.extract(request.session_id, request.layer, request.jpeg, request.timestamp_ms)
@@ -21,7 +21,7 @@ class VisionService(rpc.VisionServicer):
 
     def Health(self, request, context):
         ready = self.pool.ready()
-        return pb.HealthStatus(ready=ready, detail="MediaPipe Tasks CPU" if ready else "Models missing")
+        return pb.HealthStatus(ready=ready, detail="YuNet + SFace + MediaPipe CPU" if ready else "Models missing")
 
     def Release(self, request, context):
         self.pool.release(request.session_id)

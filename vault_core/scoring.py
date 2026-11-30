@@ -5,12 +5,15 @@ from itertools import combinations
 import numpy as np
 
 from .signals import matrix, smooth, resample, dtw, unit_shape, procrustes_distance, cosine_distance
+from .face import prepare_face, enroll_face, score_face
 
-REPETITIONS = {"face": 2, "body": 3, "hand": 5}
+REPETITIONS = {"face": 1, "body": 3, "hand": 5}  # body/hand: legacy offline fixtures only
 BOUNDS = {"face": (0.025, 0.18), "body": (0.035, 0.22), "hand": (0.04, 0.32)}
 
 
 def prepare(layer, capture):
+    if layer == "face":
+        return prepare_face(capture)
     t = np.asarray(capture["times"], dtype=float) / 1000
     x = matrix(capture["values"])
     duration = float(t[-1] - t[0])
@@ -55,6 +58,8 @@ def distance(layer, a, b):
 
 
 def enroll(layer, captures):
+    if layer == "face":
+        return enroll_face(captures)
     if layer not in REPETITIONS or len(captures) != REPETITIONS[layer]:
         raise ValueError("Incorrect number of repetitions")
     samples = [prepare(layer, c) for c in captures]
@@ -68,6 +73,8 @@ def enroll(layer, captures):
 
 
 def score(layer, capture, template, minimum_score=0.8):
+    if layer == "face":
+        return score_face(capture, template, minimum_score)
     if template["layer"] != layer or template["version"] != 1:
         raise ValueError("Incompatible template")
     candidate = prepare(layer, capture)

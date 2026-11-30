@@ -28,11 +28,11 @@ def test_real_rpc_slow_start_and_safe_errors(mode):
         client = VisionClient(f'127.0.0.1:{port}')
         try:
             if mode == 'slow_start':
-                result = await client.extract('test', 'hand', b'test-frame', 1000)
+                result = await client.extract('test', 'face', b'test-frame', 1000)
                 assert result == {'quality': False, 'landmarks': []}
             else:
                 with pytest.raises(VisionFailure) as error:
-                    await client.extract('test', 'hand', b'test-frame', 1000)
+                    await client.extract('test', 'face', b'test-frame', 1000)
                 assert error.value.code == ('vision_frame' if mode == 'invalid_frame' else 'vision_unavailable')
                 assert error.value.retryable
                 assert 'internal test detail' not in str(error.value)

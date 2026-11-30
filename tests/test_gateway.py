@@ -21,10 +21,11 @@ class FakeVision:
     async def close(self): pass
     async def extract(self, sid, layer, jpeg, timestamp):
         i = int(jpeg.decode())
-        pinched = i in (1, 49)
-        phase = max(0, i - 2) / 46 * np.pi * 2
-        return {'quality': True, 'pinch': pinched, 'features': [.5 + .16 * np.cos(phase), .5 + .12 * np.sin(phase), 0],
-                'landmarks': [[.5, .5, 0]] * 21, 'message': 'tracked', 'gesture': 'pinch' if pinched else 'pointing'}
+        sample = capture('face')
+        return {'quality': True, 'features': sample['values'][i], 'identity': sample['identity'][i],
+                'model': sample['model'], 'landmarks': [[.5,.5,0]]*468, 'message':'tracked',
+                'gesture': 'relaxed', 'depth_ok':True, 'blink':0, 'yaw':0}
+
 
 
 class ReferenceScorer:
@@ -59,14 +60,15 @@ def insert_capture(client, app, sid, layer, repetitions):
     state = client.portal.call(app.state.sessions.get, sid)
     state['captures'] = [capture(layer, i) for i in range(repetitions)]
     state['status'] = 'captured'
+    state['live_done'] = True
     client.portal.call(app.state.sessions.put, sid, state)
 
 
-def enroll_hand(client, app, account, headers):
-    client.put(f"/api/v1/users/{account['id']}/sequence", headers=headers, json={'layers': ['hand']})
-    session = client.post('/api/v1/enroll/hand/start', headers=headers, json={'user_id': account['id']}).json()
-    insert_capture(client, app, session['session_id'], 'hand', 5)
-    response = client.post('/api/v1/enroll/hand/commit', headers=headers, json={'session_id': session['session_id']})
+def enroll_face(client, app, account, headers):
+    client.put(f"/api/v1/users/{account['id']}/sequence", headers=headers, json={'layers': ['face']})
+    session = client.post('/api/v1/enroll/face/start', headers=headers, json={'user_id': account['id']}).json()
+    insert_capture(client, app, session['session_id'], 'face', 1)
+    response = client.post('/api/v1/enroll/face/commit', headers=headers, json={'session_id': session['session_id']})
     assert response.status_code == 200, response.text
 
 
@@ -77,7 +79,7 @@ def test_consent_scope_ownership_and_sequence(env):
     other, other_headers = user(client, 'other')
     assert client.get('/api/v1/vault', headers=headers).status_code == 401
     assert client.delete(f"/api/v1/users/{account['id']}", headers=other_headers).status_code == 403
-    assert client.put(f"/api/v1/users/{account['id']}/sequence", headers=headers, json={'layers': ['hand', 'hand']}).status_code == 422
+    assert client.put(f"/api/v1/users/{account['id']}/sequence", headers=headers, json={'layers': ['face', 'face']}).status_code == 422
     assert client.post('/api/v1/auth/start', json={'user_id': account['id']}).status_code == 409
     assert client.get('/api/v1/admin/attempts').status_code == 401
 
@@ -85,13 +87,13 @@ def test_consent_scope_ownership_and_sequence(env):
 def test_incomplete_enrollment_and_encryption(env):
     client, app, _ = env
     account, headers = user(client)
-    session = client.post('/api/v1/enroll/hand/start', headers=headers, json={'user_id': account['id']}).json()
-    assert client.post('/api/v1/enroll/hand/commit', headers=headers, json={'session_id': session['session_id']}).status_code == 422
-    enroll_hand(client, app, account, headers)
+    session = client.post('/api/v1/enroll/face/start', headers=headers, json={'user_id': account['id']}).json()
+    assert client.post('/api/v1/enroll/face/commit', headers=headers, json={'session_id': session['session_id']}).status_code == 422
+    enroll_face(client, app, account, headers)
     with app.state.database.session() as db:
-        template = db.get(Template, (account['id'], 'hand'))
+        template = db.get(Template, (account['id'], 'face'))
         assert b'samples' not in template.features
-        assert app.state.database.decrypt(template)['layer'] == 'hand'
+        assert app.state.database.decrypt(template)['layer'] == 'face'
         template.user_id = 'different-user'
         with pytest.raises(Exception): app.state.database.decrypt(template)
 
@@ -99,12 +101,12 @@ def test_incomplete_enrollment_and_encryption(env):
 def test_unlock_token_and_delete_revoke_everything(env):
     client, app, _ = env
     account, headers = user(client)
-    enroll_hand(client, app, account, headers)
+    enroll_face(client, app, account, headers)
     session = client.post('/api/v1/auth/start', json={'user_id': account['id']}).json()
     sid = session['session_id']
     session_headers = {'X-Session-Token': session['session_token']}
     assert client.post(f'/api/v1/auth/{sid}/next', headers=session_headers).status_code == 409
-    insert_capture(client, app, sid, 'hand', 1)
+    insert_capture(client, app, sid, 'face', 1)
     reply = client.post(f'/api/v1/auth/{sid}/next', headers=session_headers)
     assert reply.status_code == 200, reply.text
     assert reply.json()['status'] == 'unlocked'
@@ -125,11 +127,11 @@ def test_unlock_token_and_delete_revoke_everything(env):
 def test_three_failures_lock_account_and_expiry_resets(env):
     client, app, scorer = env
     account, headers = user(client)
-    enroll_hand(client, app, account, headers)
+    enroll_face(client, app, account, headers)
     scorer.fail = True
     for _ in range(3):
         session = client.post('/api/v1/auth/start', json={'user_id': account['id']}).json()
-        insert_capture(client, app, session['session_id'], 'hand', 1)
+        insert_capture(client, app, session['session_id'], 'face', 1)
         reply = client.post(f"/api/v1/auth/{session['session_id']}/next", headers={'X-Session-Token': session['session_token']})
         assert reply.json()['status'] == 'failed'
     assert client.post('/api/v1/auth/start', json={'user_id': account['id']}).status_code == 423
@@ -140,26 +142,25 @@ def test_three_failures_lock_account_and_expiry_resets(env):
         assert db.get(User, account['id']).failures == 0
 
 
-def test_websocket_binary_frames_pinches_repetitions_and_replay(env):
+def test_websocket_face_sequence_and_replay(env):
     client, app, _ = env
     account, headers = user(client)
-    session = client.post('/api/v1/enroll/hand/start', headers=headers, json={'user_id': account['id']}).json()
+    session = client.post('/api/v1/enroll/face/start', headers=headers, json={'user_id': account['id']}).json()
     async def unrestricted_test_rate(*args, **kwargs): return True
     app.state.sessions.rate_limit = unrestricted_test_rate
     with client.websocket_connect('/ws/stream/' + session['session_id']) as ws:
         ws.send_json({'token': session['session_token']})
         assert ws.receive_json()['type'] == 'ready'
         frame_id = 0
-        for repetition in range(5):
+        for repetition in range(1):
             ws.send_json({'type': 'begin'})
             assert ws.receive_json()['type'] == 'capturing'
-            for i in range(50):
+            for i in range(60):
                 frame_id += 1
-                packet = struct.pack('>IQ', frame_id, frame_id * 67) + str(i).zfill(8).encode()
+                packet = struct.pack('>IQ', frame_id, frame_id * 108) + str(i).zfill(8).encode()
                 ws.send_bytes(packet)
                 tracking = ws.receive_json()
                 assert tracking['type'] == 'tracking'
-            assert tracking['trace_done']
             ws.send_bytes(packet)
             assert ws.receive_json()['type'] == 'error'
             ws.send_json({'type': 'finish'})
@@ -167,7 +168,7 @@ def test_websocket_binary_frames_pinches_repetitions_and_replay(env):
             assert done['type'] == 'captured', done
             assert done['completed'] == repetition + 1
         assert done['ready_to_commit']
-    reply = client.post('/api/v1/enroll/hand/commit', headers=headers, json={'session_id': session['session_id']})
+    reply = client.post('/api/v1/enroll/face/commit', headers=headers, json={'session_id': session['session_id']})
     assert reply.status_code == 200, reply.text
 
 
@@ -203,7 +204,7 @@ def test_transient_vision_failure_keeps_stream_open_and_recovers(env, monkeypatc
     monkeypatch.setattr(FakeVision, 'extract', flaky)
     client, app, _ = env
     account, headers = user(client)
-    session = client.post('/api/v1/enroll/hand/start', headers=headers,
+    session = client.post('/api/v1/enroll/face/start', headers=headers,
         json={'user_id': account['id']}).json()
     with client.websocket_connect('/ws/stream/' + session['session_id']) as ws:
         ws.send_json({'token': session['session_token']})
@@ -224,18 +225,18 @@ def test_transient_vision_failure_keeps_stream_open_and_recovers(env, monkeypatc
 def test_session_expiration(env):
     client, app, _ = env
     account, headers = user(client)
-    s = client.post('/api/v1/enroll/hand/start', headers=headers, json={'user_id': account['id']}).json()
+    s = client.post('/api/v1/enroll/face/start', headers=headers, json={'user_id': account['id']}).json()
     state = client.portal.call(app.state.sessions.get, s['session_id'])
     state['created_at'] = time.time() - 700
     # Frequent writes must not extend the absolute session lifetime.
     app.state.sessions.memory[s['session_id']] = (time.time() + 60, state)
-    assert client.post('/api/v1/enroll/hand/commit', headers=headers, json={'session_id': s['session_id']}).status_code == 404
+    assert client.post('/api/v1/enroll/face/commit', headers=headers, json={'session_id': s['session_id']}).status_code == 404
 
 
 def test_delete_revokes_active_websocket_and_transient_samples(env):
     client, app, _ = env
     account, headers = user(client)
-    session = client.post('/api/v1/enroll/hand/start', headers=headers, json={'user_id': account['id']}).json()
+    session = client.post('/api/v1/enroll/face/start', headers=headers, json={'user_id': account['id']}).json()
     sid = session['session_id']
     with client.websocket_connect('/ws/stream/' + sid) as ws:
         ws.send_json({'token': session['session_token']})
@@ -245,3 +246,36 @@ def test_delete_revokes_active_websocket_and_transient_samples(env):
         from starlette.websockets import WebSocketDisconnect
         with pytest.raises(WebSocketDisconnect): ws.receive_json()
     assert client.portal.call(app.state.sessions.get, sid) is None
+
+
+def test_enrollment_quality_failure_allows_fresh_recording(env):
+    client, app, _ = env
+    account, headers = user(client)
+    session = client.post('/api/v1/enroll/face/start', headers=headers, json={'user_id': account['id']}).json()
+    sid = session['session_id']
+    insert_capture(client, app, sid, 'face', 1)
+    state = client.portal.call(app.state.sessions.get, sid)
+    state['captures'][0]['identity'][30:] = np.tile(np.eye(128)[1],(30,1)).tolist()
+    client.portal.call(app.state.sessions.put, sid, state)
+    failed = client.post('/api/v1/enroll/face/commit', headers=headers, json={'session_id': sid})
+    assert failed.status_code == 422
+    state = client.portal.call(app.state.sessions.get, sid)
+    assert state['captures'] == [] and state['status'] == 'ready'
+    insert_capture(client, app, sid, 'face', 1)
+    assert client.post('/api/v1/enroll/face/commit', headers=headers, json={'session_id': sid}).status_code == 200
+
+
+def test_empty_capture_reports_face_visibility_not_model_change(env):
+    client, app, _ = env
+    account, headers = user(client)
+    session = client.post('/api/v1/enroll/face/start', headers=headers, json={'user_id': account['id']}).json()
+    with client.websocket_connect('/ws/stream/' + session['session_id']) as ws:
+        ws.send_json({'token': session['session_token']})
+        assert ws.receive_json()['type'] == 'ready'
+        ws.send_json({'type':'begin'})
+        assert ws.receive_json()['type'] == 'capturing'
+        ws.send_json({'type':'finish'})
+        reply = ws.receive_json()
+        assert reply['type'] == 'quality_error' and 'visible' in reply['message']
+        ws.send_json({'type':'begin'})
+        assert ws.receive_json()['type'] == 'capturing'

@@ -48,10 +48,9 @@ class _VaultHomeState extends State<VaultHome> {
     try {
       await widget.api.refreshProfile();
       final p = widget.api.profile!;
-      if ((p['sequence'] as List).any(
-        (l) => !(p['enrolled'] as List).contains(l),
-      )) {
-        if (mounted) await _navigate(RitualScreen(api: widget.api));
+      if (p['needs_reenrollment'] == true ||
+          !(p['enrolled'] as List? ?? []).contains('face')) {
+        if (mounted) await _navigate(FaceSetupScreen(api: widget.api));
       } else {
         final session = await widget.api.start('', false);
         if (!mounted) return;
@@ -144,7 +143,7 @@ class _VaultHomeState extends State<VaultHome> {
                           Expanded(
                             child: Eyebrow(
                               profile == null
-                                  ? 'A very serious security ritual'
+                                  ? 'Your face is the key'
                                   : 'Welcome back, ${profile['pseudo']}',
                               color: lime,
                             ),
@@ -163,7 +162,7 @@ class _VaultHomeState extends State<VaultHome> {
                       ),
                       const SizedBox(height: 12),
                       const Text(
-                        'Your face. Your moves. Your signature.\nSome things deserve every layer.',
+                        'Your face and your expressions.\nOne recording. Both checks to unlock.',
                         style: TextStyle(
                           color: muted,
                           fontSize: 14,
@@ -209,18 +208,18 @@ class _VaultHomeState extends State<VaultHome> {
                       const SizedBox(height: 22),
                       Row(
                         children: [
-                          for (final layer in ['face', 'body', 'hand'])
+                          for (final check in ['Person', 'Expressions'])
                             Expanded(
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Glyph(layer, size: 19, color: muted),
+                                  const Glyph('face', size: 19, color: muted),
                                   const SizedBox(width: 8),
                                   Eyebrow(
-                                    layer,
+                                    check,
                                     color:
                                         (profile?['enrolled'] as List? ?? [])
-                                            .contains(layer)
+                                            .contains('face')
                                         ? lime
                                         : muted,
                                   ),
@@ -241,12 +240,12 @@ class _VaultHomeState extends State<VaultHome> {
                           onPressed: () => _navigate(
                             profile == null
                                 ? const AboutScreen()
-                                : RitualScreen(api: widget.api),
+                                : FaceSetupScreen(api: widget.api),
                           ),
                           child: Text(
                             profile == null
                                 ? 'What are we protecting, exactly?'
-                                : 'Edit your security ritual',
+                                : 'Record my face again',
                             style: const TextStyle(color: muted, fontSize: 12),
                           ),
                         ),
@@ -262,7 +261,7 @@ class _VaultHomeState extends State<VaultHome> {
                                 : 'Find your computer in Settings',
                             color: health?['ready'] == true ? lime : muted,
                           ),
-                          const Eyebrow('No images stored / v.01'),
+                          const Eyebrow('No images stored / v.02'),
                         ],
                       ),
                     ],
@@ -349,9 +348,10 @@ class _ConsentScreenState extends State<ConsentScreen> {
     try {
       await widget.api.register(pseudo.text.trim());
       if (!mounted) return;
-      await Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => RitualScreen(api: widget.api)),
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => FaceSetupScreen(api: widget.api)),
       );
+      if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {
         showError(context, e);
@@ -362,14 +362,14 @@ class _ConsentScreenState extends State<ConsentScreen> {
 
   @override
   Widget build(BuildContext context) => PageShell(
-    label: '01 / Before the ritual',
+    label: '01 / Your permission',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Glyph('hand', size: 42, color: lime),
+        const Glyph('face', size: 42, color: lime),
         const SizedBox(height: 28),
         Text(
-          'Your body.\nYour permission.',
+          'Your face.\nYour permission.',
           style: Theme.of(context).textTheme.headlineLarge,
         ),
         const SizedBox(height: 18),
@@ -387,7 +387,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
               Text('01   Your camera sends frames to your local server.'),
               SizedBox(height: 16),
               Text(
-                '02   Frames become movement landmarks. Images are discarded.',
+                '02   The server reads your identity and expressions. Images are discarded.',
               ),
               SizedBox(height: 16),
               Text(
@@ -447,57 +447,22 @@ class _ConsentScreenState extends State<ConsentScreen> {
   );
 }
 
-class RitualScreen extends StatefulWidget {
+class FaceSetupScreen extends StatefulWidget {
   final VaultApi api;
-  const RitualScreen({super.key, required this.api});
+  const FaceSetupScreen({super.key, required this.api});
   @override
-  State<RitualScreen> createState() => _RitualScreenState();
+  State<FaceSetupScreen> createState() => _FaceSetupScreenState();
 }
 
-class _RitualScreenState extends State<RitualScreen> {
-  late List<String> selected;
-  late bool randomized;
+class _FaceSetupScreenState extends State<FaceSetupScreen> {
   bool busy = false;
-  @override
-  void initState() {
-    super.initState();
-    selected = List<String>.from(
-      widget.api.profile?['sequence'] ?? ['face', 'body', 'hand'],
-    );
-    randomized = widget.api.profile?['randomized'] == true;
-  }
 
-  String get level => randomized
-      ? 'Certified conspiracist'
-      : ['Cautious', 'Suspicious', 'Whistleblower'][selected.length - 1];
-  Future<void> _save() async {
+  Future<void> _enroll() async {
     setState(() => busy = true);
     try {
-      await widget.api.request(
-        'PUT',
-        '/api/v1/users/${widget.api.profile!['id']}/sequence',
-        data: {'layers': selected, 'randomized': randomized},
-      );
-      await widget.api.refreshProfile();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ritual saved. Your order, your rules.'),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) showError(context, e);
-    }
-    if (mounted) setState(() => busy = false);
-  }
-
-  Future<void> _enroll(String layer) async {
-    setState(() => busy = true);
-    try {
-      final session = await widget.api.start(layer, true);
+      final session = await widget.api.start('face', true);
       if (!mounted) return;
-      await Navigator.of(context).push(
+      final recorded = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
           builder: (_) => CaptureScreen(
             api: widget.api,
@@ -507,6 +472,10 @@ class _RitualScreenState extends State<RitualScreen> {
         ),
       );
       await widget.api.refreshProfile();
+      if (recorded == true && mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        return;
+      }
     } catch (e) {
       if (mounted) showError(context, e);
     }
@@ -515,155 +484,61 @@ class _RitualScreenState extends State<RitualScreen> {
 
   @override
   Widget build(BuildContext context) => PageShell(
-    label: '02 / Design your ritual',
+    label: '02 / Record your face',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const Glyph('face', size: 42, color: lime),
+        const SizedBox(height: 24),
         Text(
-          'How much\nparanoia?',
+          'One face.\nTwo checks.',
           style: Theme.of(context).textTheme.headlineLarge,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
         const Text(
-          'Choose one to three layers. Teach the vault your moves, then set their order.',
+          'Record once for 6.5 seconds. The vault learns your face and your expression sequence together.',
           style: TextStyle(color: muted),
         ),
-        const SizedBox(height: 28),
-        Bezel(
-          child: Row(
-            children: [
-              Text(
-                '0${selected.length}',
-                style: const TextStyle(
-                  fontSize: 48,
-                  color: lime,
-                  letterSpacing: -3,
-                ),
-              ),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Eyebrow('Your security level'),
-                    const SizedBox(height: 6),
-                    Text(level, style: const TextStyle(fontSize: 19)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
         const SizedBox(height: 24),
-        for (final layer in ['face', 'body', 'hand'])
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Bezel(
-              padding: const EdgeInsets.fromLTRB(18, 15, 10, 15),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Glyph(
-                        layer,
-                        size: 28,
-                        color: selected.contains(layer) ? lime : muted,
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              {
-                                'face': 'Your secret expression',
-                                'body': 'Your signature moves',
-                                'hand': 'Your air signature',
-                              }[layer]!,
-                              style: const TextStyle(fontSize: 16),
-                            ),
-                            Text(
-                              {
-                                'face': '2 repetitions · face + expressions',
-                                'body': '3 repetitions · 3–6 second dance',
-                                'hand': '5 repetitions · pinch, draw, pinch',
-                              }[layer]!,
-                              style: const TextStyle(
-                                color: muted,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Switch(
-                        value: selected.contains(layer),
-                        onChanged: busy
-                            ? null
-                            : (v) => setState(() {
-                                if (v) {
-                                  selected.add(layer);
-                                } else if (selected.length > 1) {
-                                  selected.remove(layer);
-                                  randomized = false;
-                                }
-                              }),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      TextButton(
-                        onPressed: busy ? null : () => _enroll(layer),
-                        child: Text(
-                          (widget.api.profile?['enrolled'] as List? ?? [])
-                                  .contains(layer)
-                              ? '✓ Recorded · record again'
-                              : 'Record this layer ↗',
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        const SizedBox(height: 18),
-        const Eyebrow('Challenge order'),
-        const SizedBox(height: 10),
-        for (var i = 0; i < selected.length; i++)
-          Row(
+        const Bezel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('0${i + 1}', style: const TextStyle(color: muted)),
-              const SizedBox(width: 16),
-              Expanded(child: Text(selected[i].toUpperCase())),
-              IconButton(
-                tooltip: 'Move ${selected[i]} earlier',
-                onPressed: i == 0 || busy
-                    ? null
-                    : () => setState(() {
-                        final value = selected.removeAt(i);
-                        selected.insert(i - 1, value);
-                      }),
-                icon: const Text('↑', style: TextStyle(fontSize: 24)),
-              ),
+              Eyebrow('Follow the camera prompts', color: lime),
+              SizedBox(height: 16),
+              Text('01   Face forward and relax.'),
+              SizedBox(height: 12),
+              Text('02   Smile, then relax.'),
+              SizedBox(height: 12),
+              Text('03   Open your mouth, then relax.'),
             ],
-          ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: randomized,
-          onChanged: selected.length == 3 && !busy
-              ? (v) => setState(() => randomized = v)
-              : null,
-          title: const Text('Keep me guessing', style: TextStyle(fontSize: 15)),
-          subtitle: const Text(
-            'Shuffle all three + add a random extra challenge.',
-            style: TextStyle(color: muted, fontSize: 11),
           ),
         ),
         const SizedBox(height: 22),
-        VaultButton('Save my ritual', onPressed: _save, busy: busy),
+        const Text(
+          'To open your vault, complete a short liveness check and repeat this sequence. Both your identity and your recorded expressions must match.',
+          style: TextStyle(height: 1.6),
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          'Use even lighting, keep your whole face in view, and hold the phone steady. Stay alone in the camera frame.',
+          style: TextStyle(color: muted, fontSize: 13),
+        ),
+        if (widget.api.profile?['needs_reenrollment'] == true) ...[
+          const SizedBox(height: 18),
+          const Text(
+            'Your earlier recording needs updating for the new person-and-expression checks. Your account and paired computer are kept.',
+            style: TextStyle(color: lime, fontSize: 13),
+          ),
+        ],
+        const SizedBox(height: 28),
+        VaultButton(
+          (widget.api.profile?['enrolled'] as List? ?? []).contains('face')
+              ? 'Replace my face recording'
+              : 'Record my face',
+          onPressed: _enroll,
+          busy: busy,
+        ),
       ],
     ),
   );
@@ -1062,7 +937,7 @@ class AboutScreen extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         const Text(
-          'THE VAULT asks for your face, a secret dance and a signature drawn in the air. Behind all those locks? One image.',
+          'THE VAULT checks who you are and how you perform your recorded facial expressions. Behind both checks? One image.',
         ),
         const SizedBox(height: 20),
         const Text(

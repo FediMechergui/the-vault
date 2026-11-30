@@ -1,165 +1,104 @@
-# THE VAULT — simple testing guide
+# Test THE VAULT 0.2.0
 
-Use this after the [installation steps](README.md#windows-install-once). Start with one layer so a camera, connection or gesture problem is easy to locate. Add the other layers after that succeeds.
+Use the matching app and server. Old app/server combinations do not implement face identity plus expressions. This guide separates automated checks from the phone trial that still needs to be performed.
 
-**Use a disposable test account.** The final cleanup test deletes it. Do not use an existing account you want to keep. Expected results below are checks to perform, not a claim that these physical-phone tests have already passed.
+THE VAULT Face uses a new signing key and Android app ID because the old key was lost. Install it alongside the old app, pair the PC, and create a fresh profile with an unused pseudonym. The old app and its data remain untouched.
 
-## 1. Check the server and phone connection
+## 1. Start the computer
 
-For slow or interrupted takes, install **APK v0.1.3** and apply the [PC capture patch](README.md#update-an-existing-pc-server). A four-second delay now shows a waiting notice; a response within 12 seconds can recover. If no reply arrives, the capture stops with a specific message. Start a fresh take after a stopped session. The server reports `vision_timeout`, `vision_frame` or `vision_unavailable` in its terminal; note that category and the phone's exact message if a take still fails. See [capture recovery](docs/capture-recovery.md) for the reproduced failure and validation limits.
-
-Use **APK v0.1.2 or newer**. The original v0.1.0 APK closed its Android activity at the end of the eight-second discovery timer. The v0.1.1 release also bundled that old APK. Update the phone app; server v0.1.1 remains compatible.
-
-For the startup regression, leave the app open without tapping anything for **30 seconds**. It must stay open with the server available and with the server stopped. Start the server again, then run **Find my computer** twice; each search must finish without closing the app. A missing server should produce guidance, not an automatic exit. This is a physical-phone check to perform, not a claim that your phone has already passed it.
-
-1. Open desktop MATLAB as the same user who will start the server. Resolve any activation dialog.
-2. In the project folder, start:
+From the extracted project folder, after installation:
 
 ```powershell
-.venv/Scripts/python.exe scripts/start.py --local --backend matlab-engine
+& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend matlab-engine
 ```
 
-3. Leave that window open. In a second PowerShell in the same folder:
+If MATLAB is not installed, use `--backend python-reference` to try the same AI with the tested Python matcher. This is explicitly a non-MATLAB run.
 
-```powershell
-curl.exe --cacert infra/certs/server.pem https://localhost:8443/api/v1/health
-```
+Expected for MATLAB mode: the terminal identifies `matlab-engine`, the scorer starts successfully, and the gateway remains running. If MATLAB is elsewhere, add `--matlab-root 'PATH-PRINTED-BY-matlabroot'`. Keep the terminal open.
 
-**Pass:** `ready` is `true`; `services.scoring.engine` is `matlab-engine`; `services.scoring.matlab` is `true`. A standalone `--check` is installation discovery only and does not prove licence availability.
+## 2. Connect the phone
 
-4. Put the phone on the same LAN. Open the APK; allow several seconds for discovery. If needed, use **Settings → Find my computer**. If multiple PCs appear, select yours.
+Join the same reachable LAN. In Settings, choose your PC if necessary. Expected: a connected PC and a healthy server. The app should remain open after ten seconds and after repeated discovery attempts. If the PC appears but cannot connect, check that startup finished and run `scripts/enable-lan.ps1` once as Administrator.
 
-**Pass:** the app connects to the expected computer without entering its IP address. If it cannot connect, follow the README troubleshooting table before attempting enrollment.
+## 3. Record once
 
-## 2. First unlock: hand only
+Create a vault, give consent, and allow the camera. Existing accounts may instead be asked to update their recording. Keep one face visible in even lighting and follow **relax → smile → relax → open your mouth → relax**. Hold each pose until the prompt changes. Expected: one 6.5-second recording is saved and the app returns home. There is no body gesture, air signature or second enrollment take.
 
-1. Tap **Create your vault**, choose a test pseudonym and tick the consent checkbox. Do not proceed with real biometric capture until you consent.
-2. On the ritual screen, turn **Face** and **Body** off, leaving **Hand** selected. Keep randomized mode off.
-3. Tap **Record this layer** for Hand. Allow Android camera permission when requested.
-4. Hold one open hand in good light, within the camera frame. Wait for clear tracking.
-5. Start the take and follow the three-second countdown.
-6. Pinch thumb and index together; release to begin drawing. Trace a simple, distinctive pattern with the index fingertip. Pinch again to finish. Complete it before the capture timeout.
-7. Repeat the same pattern **five times**, using similar size, orientation and speed. Follow any quality-retry instructions.
-8. Return to the ritual screen, confirm Hand shows as recorded, and tap **Save my ritual**.
-9. Return home, tap **Open my vault**, and repeat the enrolled hand pattern.
+## 4. Open it
 
-**Pass:** a tracked trail follows the finger, all five enrollment repetitions are required, the matching attempt succeeds, and the captioned meme appears. The transparency screen clearly labels its counters as fictional.
+Tap Open vault. Complete the random blink/head-turn prompt first, return to a forward-facing relaxed position, then repeat the same five prompts. Expected: the same person and the recorded expressions both pass; the meme appears. Repeat three times to assess consistency. Report failures instead of lowering thresholds merely to get a successful demonstration.
 
-If enrollment is too variable, simplify the pattern and record it again. A quality error is not a successful recognition, and the meme must not appear merely because the capture timer ended.
+## 5. Check that both are required
 
-## 3. Add the face layer
-
-1. Open the ritual screen and enable **Face** alongside Hand.
-2. Choose two distinct expressions you can repeat comfortably. Perform them in the same order during each of **two** enrollment takes. Face capture is approximately 3.8 seconds.
-3. Save the ritual with Face before Hand.
-4. Open the vault. First complete the random liveness instruction: blink twice, or face forward and turn in the requested direction.
-5. After that check passes, perform the two secret expressions, then the hand pattern.
-
-**Pass:** the app requires liveness before secret-expression authentication, presents the layers in the saved order, and reveals the meme only after both pass.
-
-The current expression validator checks sufficient movement and compares the temporal signal; it does not explicitly count two distinct expressions. Basic liveness is not certified replay protection.
-
-## 4. Add the body layer and test all three
-
-1. Enable Body. Put the phone on a stable support and step back until both hands and feet are visible.
-2. Choose a short, comfortable movement sequence. Record it **three times**, taking roughly 3–6 seconds each time; the app's body capture target is 5 seconds.
-3. Save **Face → Body → Hand**.
-4. Open the vault and complete the liveness prompt, expressions, body movement and hand signature in order.
-
-**Pass:** each layer produces a verdict; the next challenge starts only after success; the vault opens only after all three pass. Record the total duration instead of assuming it meets the original 30-second target.
-
-Repeat once with a different saved order. Then enable randomized mode with all three layers selected.
-
-**Randomized-mode pass:** the three layers are shuffled, an extra randomly selected layer is added, and all scheduled challenges must succeed. An extra Face challenge also has a liveness requirement.
-
-## 5. Check failures and lockout
-
-Use the disposable account and a clearly tracked, intentionally different gesture. Keep the motion large/long enough to be a valid capture.
-
-| Test | Expected result |
+| Trial | Expected |
 | --- | --- |
-| Move the hand out of frame or obscure the camera | Quality guidance/retry; no unlock |
-| Perform a different but valid gesture | Failed match; no meme. If accepted, record this as a recognition failure to investigate. |
-| Skip a required layer | No full-sequence unlock |
-| Complete three failed matching attempts | Account locked for five minutes |
-| Try again while locked | Lockout message; no bypass by starting a new auth session |
-| Wait five minutes, then perform the correct sequence | Authentication becomes available again |
+| Same person, same sequence | Opens when both measured matches pass |
+| Different consenting person, correct sequence | Stays locked |
+| Same person, no expressions | Quality retry, stays locked |
+| Same person, reverse expression order | Quality retry, stays locked |
+| Same person, distinctly different facial pattern while following the coarse prompts | Expression mismatch should stay locked; inspect results to evaluate sensitivity |
+| Two people visible or changing people during enrollment | Rejects usable capture/enrollment |
+| Face leaves view for more than 0.8 seconds | Quality retry, no unlock |
+| Three scored identity/expression mismatches | Five-minute lockout |
+| Stop/restart server | Fresh sessions needed, saved account and pairing retained |
+| Move PC and phone together to a new reachable subnet | Discovery finds the same PC identity |
 
-Low-quality captures do **not** count toward the three-match lockout. Do not report a successful lockout test unless the server actually returned three failed matches. Real-user acceptance/rejection rates need a separate study.
+These tests establish observed behavior on your devices, not a population-level biometric accuracy claim. Also test glasses, ordinary lighting changes and modest pose changes. Record results before making claims about recognition quality. Liveness is basic and not certified replay protection.
 
-## 6. Check automatic reconnection
+## 6. MATLAB demo
 
-Cancel active captures before changing networks.
+Run all of `matlab-engine/THE_VAULT_FACE_DEMO.m` in desktop MATLAB after setup. Select the project folder. The webcam guides one enrollment and one verification using the exact same shared inference pipeline and native MATLAB matcher. No gateway is required. Q/Esc cancels and releases the camera. The template is kept in memory only.
 
-1. Close and reopen the app while the server stays running. It should reconnect to the paired computer.
-2. Stop the server with Ctrl+C. The phone should report a connection problem instead of unlocking.
-3. Restart the same project folder. Tap **Find my computer** if needed. The same account and enrolled layers should remain available in local storage.
-4. Optional: move phone and PC together to another trusted LAN, or renew the PC's address. Preserve `.env`, `.local/server-id`, the database and `infra/certs`.
-
-**Pass:** the paired computer is found at its new address without rebuilding the APK. This does not require an active capture to survive a network change. A guest network, VPN route or multicast filtering may prevent discovery.
-
-Optional with two PCs: a new/unpaired app should offer a choice when multiple servers are found. An app already holding credentials must not silently transfer them to a different computer. Do not replace real certificates just to test pin rejection; automated/native-client evidence already covers incorrect-pin rejection.
-
-## 7. Check diagnostics and deletion
-
-1. Long-press the home logo, or enable Demonstration mode in Settings.
-2. During a capture, check landmarks, gesture labels, sample count, round-trip latency and FPS. Decision scores appear after a scored challenge; they are not a continuous per-frame authentication score.
-3. Note the observed values and phone/PC/network conditions. Do not equate the server's model inference time with full phone round-trip time.
-4. After finishing the disposable-account tests, choose **Settings → Delete all my data**.
-
-**Pass:** the account/templates/attempt logs are logically deleted, old credentials and active sessions stop working, and the app returns to account creation. This is not a claim about physical disk erasure or private backups. Uninstalling the app alone does not delete server-side data.
-
-## 8. Optional automated checks
-
-Run from the project folder. These commands test synthetic/reference behavior; they do not replace the physical steps above.
+To run automated native MATLAB checks:
 
 ```powershell
-.venv/Scripts/python.exe -m pytest
-.venv/Scripts/python.exe scripts/verify_matlab.py
+& .\.venv\Scripts\python.exe .\scripts\verify_matlab.py --matlab-root 'YOUR-MATLAB-ROOT'
 ```
 
-Expected recorded baseline: **34 Python tests**, **three MATLAB unit tests**, and **nine synthetic score comparisons**. The MATLAB verifier starts and closes its own Engine session and needs the actual desktop licence/toolboxes. Keep any output differences for diagnosis.
+Expected: every MATLAB test passes and all five Python/MATLAB parity scenarios agree, with maximum numerical difference below 1e-8. The report is `.local/matlab-face-validation.json`. A missing installation or licence is a failed prerequisite, never a successful MATLAB test. MATLAB is currently not installed on the development PC, so those native tests remain unexecuted.
 
-With the real server running, test HTTPS, a blank JPEG through WebSocket/gRPC, and deletion of a temporary non-biometric account:
+## Automated checks
 
 ```powershell
-.venv/Scripts/python.exe scripts/smoke_stack.py --output .local/my-stack-smoke.json
+& .\.venv\Scripts\python.exe -m pytest
+& .\.venv\Scripts\python.exe .\scripts\verify_vision.py
 ```
 
-**Pass:** health is ready, the blank image is rejected as insufficient quality, and the test credential is revoked after deletion. The blank frame is not a face/body/hand recognition test.
+The Python suite covers identity/expression independence, mixed identities, stale templates, malformed features, capture order, encryption, liveness, lockout, revocation, TLS, discovery and transport recovery. The inference smoke uses the official MediaPipe portrait fixture in memory. It verifies real model loading and output dimensions; a repeated still image does not measure phone latency, liveness or authentication accuracy.
 
-For developers with Flutter installed:
+From `mobile` with the pinned Flutter SDK:
 
 ```powershell
-cd mobile
+flutter pub get
 flutter analyze
 flutter test
+flutter build apk --release
 ```
 
-Recorded baseline: clean analysis and **five tests**. The APK release also passed signature and 16 KB alignment verification. See [validation evidence](docs/validation.md).
+The widgets test the new guided prompts, one-take commit, reenrollment routing, server compatibility and delayed/error response handling. Android discovery regression tests remain in `mobile/android/app/src/test`; run `gradlew.bat :app:testReleaseUnitTest` from `mobile/android` with the matching JDK/SDK.
 
-## 9. Record your result
+## Troubleshooting
 
-Copy this table into an issue or your own notes. Leave unperformed checks as **Not tested**.
+| Symptom | Next step |
+| --- | --- |
+| Python path is not recognized | Open the extracted project root and run `scripts/setup.ps1` |
+| MATLAB not found | In MATLAB run `matlabroot`; pass that directory with `--matlab-root` |
+| Licence error | Activate desktop MATLAB as the same Windows user; the app cannot supply a licence |
+| Models missing/checksum error | Run `.venv\Scripts\python.exe scripts/download_models.py` |
+| Old workflow message | Update both the APK and the complete server to 0.2.0 |
+| Identity changed/certificate error | Restore the original certificates and `.local/server-id`; do not delete pairing files |
+| Follow the expressions error | Fully relax between poses, smile with your mouth mostly closed, then open your mouth on its prompt |
+| Too few samples/tracking gap | Improve lighting, move closer, keep the phone steady; inspect PC CPU load and the terminal |
+| Temporary tracking error | A later valid frame clears it automatically; a persistent error needs a fresh take |
+| PC takes over 12 seconds to answer | Return and start a fresh take; check the running server and network before retrying |
+| Old and new apps both appear | Expected: THE VAULT Face has a separate app ID because the old signing key was lost |
+| New APK says signature mismatch | Ensure it is the official new THE VAULT Face package; never uninstall the old app just to work around this |
+| MATLAB already loaded another Python | Restart MATLAB, then run the demo first |
 
-| Check | Pass / Fail / Not tested | Observation |
-| --- | --- | --- |
-| Server health uses MATLAB | | |
-| Phone discovers expected PC | | |
-| Consent and camera permission | | |
-| Hand: five repetitions and unlock | | |
-| Face: two repetitions and liveness | | |
-| Body: three repetitions | | |
-| Full sequence and changed order | | |
-| Randomized sequence plus extra layer | | |
-| Wrong gesture / poor quality | | |
-| Three failures / five-minute lockout | | |
-| Restart / LAN-address change | | |
-| Diagnostics and fictional dashboard | | |
-| Account deletion | | |
+For a failed trial, record the phone model, Android version, app version, server version, the exact displayed message and whether the preview remains visible. Do not post biometric feature dumps, raw face video or private keys in an issue.
 
-Include: documentation release, APK version, Android version/model, PC OS, MATLAB release/toolboxes, local or Docker mode, selected layers, approximate FPS/latency, and the exact step that failed. Share relevant error text, not `.env`, licence details, private keys, database contents or participant images.
+## Evidence limits for this change
 
-## 10. Formal acceptance comes later
+On 30 November 2026: **56 Python tests, 16 Flutter tests and four Android discovery tests passed**, Flutter analysis reported no issues, and a real local TLS/gRPC smoke test passed with the explicit Python reference scorer. Migration was checked for correct copying, preservation of the old folder and refusal to overwrite an initialized destination. Native MATLAB is not included in those pass counts.
 
-The original targets remain **15 FPS/session**, **<300 ms frame round trip**, **<1 second scoring after capture**, **<30 seconds for a three-layer login**, **EER <10% per layer**, and **FAR <1% with three layers**. The volunteer, concurrency, spoof and usability study is described in [acceptance.md](docs/acceptance.md). Do not turn a few successful unlocks into an accuracy claim. Record actual observations, including failures.
+Real shared model inference has run successfully on an official public still image (about 96 ms warm median on this PC during a concurrent Android build; see `docs/vision-smoke.json`). The MATLAB source and cross-language verifier are implemented, but native MATLAB execution remains unverified because MATLAB is not installed on this PC. The Vivo Y04 camera/network trial has not been performed in this workspace. A build or synthetic test alone does not establish that trial's success.

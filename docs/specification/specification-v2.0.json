@@ -1,0 +1,719 @@
+{
+  "title": "THE VAULT",
+  "revision": "2.0",
+  "package": "v0.2.0 / version d'essai",
+  "application": "THE VAULT Face 0.2.0 / build 4",
+  "date": "30 novembre 2026",
+  "source": "The_Vaulte_Cahier_des_charges.pdf",
+  "workflow": "face-person-expression-v2",
+  "cover_lines": [
+    "Une personne. Ses expressions. Un seul enregistrement.",
+    "Reconnaissance réelle et comparaison native MATLAB.",
+    "Un coffre. Un mème. Une intention satirique."
+  ],
+  "cover_badge": "VISAGE + EXPRESSIONS  /  LICENCE DU POSTE  /  RÉSEAU LOCAL",
+  "cover_summary": "Cette révision décrit le parcours simplifié demandé : enregistrer son visage une fois, puis reconnaître la même personne et ses expressions. Elle précise les changements, l'installation, les tests et les limites des preuves disponibles.",
+  "pages": [
+    {
+      "title": "Lire cette édition",
+      "subtitle": "Une nouvelle référence fonctionnelle ; les documents antérieurs restent conservés.",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Le document initial du 13 novembre 2026 prévoyait trois modalités : visage, corps et main. À la demande du porteur du projet, cette édition conserve uniquement le visage, avec deux contrôles obligatoires : l'identité de la personne ET ses expressions enregistrées."
+        },
+        {
+          "type": "note",
+          "title": "Versions et statut",
+          "text": "Document 2.0 ; version d'essai 0.2.0, Android build 4. THE VAULT Face utilise une nouvelle clé et un identifiant Android distinct : elle s'installe à côté de l'ancienne application. Un nouvel appairage et un nouveau profil sont nécessaires. Un code implémenté n'est pas une validation sur téléphone."
+        },
+        {
+          "type": "toc"
+        },
+        {
+          "type": "p",
+          "text": "Lecture pratique : installation et réseau, pages 7-8 ; essai MATLAB autonome, page 9 ; tests simples, page 11. Le code, README.md et TESTING.md accompagnent ce document."
+        }
+      ]
+    },
+    {
+      "title": "Un visage, un parcours",
+      "subtitle": "Un seul enregistrement guidé pour créer la référence ; la même séquence pour ouvrir.",
+      "blocks": [
+        {
+          "type": "h",
+          "text": "Créer le coffre"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Connecter l'application au PC, choisir un pseudonyme et consentir au traitement du visage.",
+            "Ouvrir « Record my face », cadrer un seul visage et suivre le compte à rebours.",
+            "Réaliser une capture de 6,5 secondes. Le serveur enregistre un descripteur d'identité et une série d'expressions, pas une vidéo."
+          ]
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Temps indicatif",
+            "Consigne"
+          ],
+          "rows": [
+            [
+              "0 à 1,5 s",
+              "Visage détendu."
+            ],
+            [
+              "1,5 à 3 s",
+              "Sourire clairement."
+            ],
+            [
+              "3 à 4 s",
+              "Revenir au visage détendu."
+            ],
+            [
+              "4 à 5,5 s",
+              "Ouvrir la bouche."
+            ],
+            [
+              "5,5 à 6,5 s",
+              "Relâcher à nouveau le visage."
+            ]
+          ],
+          "widths": [
+            120,
+            393
+          ]
+        },
+        {
+          "type": "h",
+          "text": "Ouvrir ensuite"
+        },
+        {
+          "type": "p",
+          "text": "Le téléphone retrouve le PC appairé. Après un défi de vivacité aléatoire, l'utilisateur répète la séquence guidée. Le coffre ne s'ouvre que si l'identité et l'évolution des expressions satisfont leurs critères. Le sourire d'une autre personne ne suffit pas."
+        },
+        {
+          "type": "note",
+          "title": "Un enregistrement valide",
+          "text": "Au moins 20 images exploitables, une durée de signal entre 5 et 8 secondes et aucun trou de suivi supérieur à 0,8 seconde. Une mauvaise qualité demande de recommencer ; elle ne constitue pas un échec biométrique."
+        },
+        {
+          "type": "p",
+          "text": "Le contenu final demeure le mème « MECHNI FEHEM HATA CHY ». Les 347 partenaires et les catégories de données affichés dans l'écran satirique sont explicitement fictifs."
+        }
+      ]
+    },
+    {
+      "title": "Ce qui change dans le plan",
+      "subtitle": "Écarts décidés et conservations, comparés aux 18 pages du cahier initial.",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Plan initial",
+            "Révision 2.0",
+            "Motif"
+          ],
+          "rows": [
+            [
+              "Visage + corps + signature aérienne ; ordre et mode aléatoire.",
+              "Visage seul dans le parcours actif et l'API publique.",
+              "Simplifier l'usage et concentrer le travail sur la demande actuelle."
+            ],
+            [
+              "Topologie faciale : environ 60 ratios de repères.",
+              "Descripteur d'identité SFace de 128 composantes, visage aligné avec YuNet.",
+              "Distinguer la personne avec un modèle dédié, en complément des expressions."
+            ],
+            [
+              "Deux expressions choisies, deux prises visage de 4 s maximum.",
+              "Une prise guidée de 6,5 s : sourire puis bouche ouverte, avec retours au neutre.",
+              "Réduire les répétitions et rendre la consigne reproductible."
+            ],
+            [
+              "Seuil personnel calculé sur plusieurs répétitions.",
+              "Seuils fixes de démonstration ; contrôles indépendants.",
+              "Une seule prise ne permet pas d'estimer une variabilité entre sessions."
+            ],
+            [
+              "MATLAB compilé + Runtime ; Docker Compose comme parcours de référence.",
+              "MATLAB Engine du poste, licence de l'utilisateur courant ; mode local.",
+              "Utiliser l'installation existante sans Compiler SDK ni conteneur MATLAB requis."
+            ],
+            [
+              "PostgreSQL, Redis et MinIO ; adresse du PC saisie à la main.",
+              "SQLite, sessions mémoire et média local ; découverte LAN et appairage TLS.",
+              "Alléger l'installation personnelle et retrouver le PC automatiquement."
+            ]
+          ],
+          "widths": [
+            130,
+            205,
+            178
+          ]
+        },
+        {
+          "type": "note",
+          "title": "Conservé",
+          "text": "Flutter Android, FastAPI, vision Python, comparaison MATLAB, consentement, chiffrement des gabarits, jetons d'accès, verrouillage après échecs, suppression du compte, diagnostics et révélation satirique."
+        },
+        {
+          "type": "p",
+          "text": "Les objectifs initiaux de latence, FAR, FRR et EER restent des objectifs d'évaluation. Ils ne deviennent pas des résultats acquis à la suite de cette simplification."
+        }
+      ]
+    },
+    {
+      "title": "Architecture locale",
+      "subtitle": "Le téléphone capture ; le PC extrait les modèles et prend la décision.",
+      "blocks": [
+        {
+          "type": "architecture"
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Composant",
+            "Responsabilité"
+          ],
+          "rows": [
+            [
+              "Application Android",
+              "Caméra frontale, JPEG limités à 640 pixels sur le grand côté, qualité 70 ; une image en attente à la fois ; consignes et retour qualité."
+            ],
+            [
+              "Passerelle FastAPI",
+              "Comptes, consentement, sessions, vivacité, qualité de capture, appel au score, jetons et accès au mème."
+            ],
+            [
+              "Vision Python",
+              "Détection YuNet, alignement et identité SFace, repères et coefficients MediaPipe. Aucun téléchargement implicite pendant la capture."
+            ],
+            [
+              "Moteur MATLAB",
+              "Préparation numérique, comparaison cosinus, DTW et règle ET. Une implémentation Python de référence permet les tests."
+            ]
+          ],
+          "widths": [
+            130,
+            383
+          ]
+        },
+        {
+          "type": "note",
+          "title": "Frontière claire",
+          "text": "Le modèle d'IA s'exécute dans Python, y compris depuis le script MATLAB autonome. MATLAB réalise nativement le traitement numérique et la décision. Ce n'est ni une réimplémentation approximative des poids, ni un appel au serveur pour simuler un calcul MATLAB."
+        }
+      ]
+    },
+    {
+      "title": "Modèles et règle de décision",
+      "subtitle": "Les trois mêmes fichiers, le même prétraitement et deux exigences indépendantes.",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Modèle",
+            "Version / rôle"
+          ],
+          "rows": [
+            [
+              "YuNet",
+              "face_detection_yunet_2023mar.onnx : détecte un visage et cinq points nécessaires à l'alignement."
+            ],
+            [
+              "SFace",
+              "face_recognition_sface_2021dec.onnx : produit un vecteur d'identité de 128 valeurs après alignCrop et feature d'OpenCV."
+            ],
+            [
+              "MediaPipe Face Landmarker",
+              "face_landmarker.task, float16 version 1 : 52 coefficients d'expression ; 468 repères retournés pour le guidage."
+            ]
+          ],
+          "widths": [
+            130,
+            383
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Les téléchargements vérifient les SHA-256 fixés dans vault_core/face_models.py. Les positions du visage détectées par YuNet et MediaPipe doivent concorder, afin d'associer identité et expressions à la même personne. SFace utilise alignCrop et feature d'OpenCV sans seconde normalisation des pixels ; le descripteur obtenu est normalisé en longueur."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Contrôle",
+            "Règle actuelle"
+          ],
+          "rows": [
+            [
+              "Identité moyenne",
+              "Similarité cosinus du descripteur moyen candidat avec la référence : au moins 0,45."
+            ],
+            [
+              "Identité de chaque image",
+              "Chaque image exploitable doit rester à au moins 0,363 de similarité avec l'identité de référence."
+            ],
+            [
+              "Enrôlement cohérent",
+              "Les descripteurs du même enregistrement doivent être cohérents entre eux : minimum des similarités par paire de 0,45."
+            ],
+            [
+              "Expressions",
+              "Ordre neutre / sourire / neutre / bouche ouverte / neutre, phases stables de 0,2 s minimum ; DTW sur 12 coefficients sélectionnés, seuil 0,12."
+            ]
+          ],
+          "widths": [
+            130,
+            383
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Le signal est interpolé à 96 points, lissé par ajustement quadratique sur 7 points puis rééchantillonné à 64 points. La DTW utilise une fenêtre temporelle de 10 %. Le score affiché dépend du contrôle le moins favorable ; un bon score d'expression ne compense jamais une identité différente."
+        },
+        {
+          "type": "note",
+          "title": "Seuils non calibrés",
+          "text": "Ces valeurs sont des paramètres de démonstration, pas une garantie de taux de fausse acceptation. Le minimum global est 0,80 ; l'administrateur peut le rendre plus strict. Une étude sur plusieurs personnes et plusieurs sessions reste nécessaire."
+        }
+      ]
+    },
+    {
+      "title": "Installer et lancer le PC",
+      "subtitle": "Windows / PowerShell, depuis le dossier extrait qui contient README.md et scripts.",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Prérequis",
+            "Ce qu'il faut"
+          ],
+          "rows": [
+            [
+              "MATLAB",
+              "Installation de bureau activée sous le même compte Windows. R2023b ou ultérieur pour Python 3.11 ; aucun toolbox additionnel pour ce score visage."
+            ],
+            [
+              "Téléphone",
+              "Android 10 ou ultérieur, caméra frontale et autorisation caméra."
+            ],
+            [
+              "Installation",
+              "uv, accès Internet pour les dépendances et modèles, dossier accessible en écriture. Ne pas exécuter directement depuis une archive ZIP."
+            ]
+          ],
+          "widths": [
+            115,
+            398
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Ouvrir MATLAB normalement ; exécuter matlabroot pour noter le chemin d'installation. MATLAB Online Basic ou Runtime seul ne remplace pas l'installation de bureau pour le mode Engine."
+        },
+        {
+          "type": "h",
+          "text": "1. Installer uv si nécessaire"
+        },
+        {
+          "type": "code",
+          "text": "winget install --id astral-sh.uv --exact"
+        },
+        {
+          "type": "p",
+          "text": "Fermer puis rouvrir PowerShell. Ouvrir un terminal dans le dossier THE VAULT extrait, puis vérifier les fichiers et préparer le projet :"
+        },
+        {
+          "type": "code",
+          "text": "Get-Item README.md, scripts/setup.ps1\npowershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\setup.ps1"
+        },
+        {
+          "type": "h",
+          "text": "2. Démarrer le serveur avec MATLAB"
+        },
+        {
+          "type": "code",
+          "text": "& .\\.venv\\Scripts\\python.exe .\\scripts\\start.py --local --backend matlab-engine"
+        },
+        {
+          "type": "p",
+          "text": "Laisser ce terminal ouvert pendant les essais. Si MATLAB est installé dans un chemin inhabituel, ajouter --matlab-root suivi du chemin retourné par matlabroot entre guillemets."
+        },
+        {
+          "type": "p",
+          "text": "Sans MATLAB installé, remplacer --backend matlab-engine par --backend python-reference pour essayer le moteur numérique Python. Ce mode est explicitement une référence Python ; il ne valide pas l'exécution MATLAB."
+        },
+        {
+          "type": "note",
+          "title": "Si la commande Python est introuvable",
+          "text": "Vérifier le dossier courant et exécuter l'installation ci-dessus : le script crée .venv. Modifier uniquement les barres obliques ne crée pas un environnement manquant. Ne pas changer les fichiers privés d'un serveur existant."
+        }
+      ]
+    },
+    {
+      "title": "Téléphone, réseau et mise à jour",
+      "subtitle": "Découverte sur le réseau du PC ; préserver l'identité du serveur et le compte.",
+      "blocks": [
+        {
+          "type": "h",
+          "text": "Installer et appairer THE VAULT Face"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Installer l'APK THE VAULT Face (dev.thevault.the_vault.face). Sa nouvelle signature et son identifiant distinct permettent de garder l'ancienne application et ses données ; ce n'est pas une mise à jour sur place.",
+            "Mettre PC et téléphone sur le même réseau local joignable. Ethernet côté PC et Wi-Fi côté téléphone conviennent si le routeur les relie.",
+            "L'application découvre les services _thevault._tcp.local. via mDNS. Choisir le PC au premier appairage et vérifier son empreinte TLS affichée par le serveur.",
+            "Après ce nouvel appairage, les connexions suivantes utilisent l'identifiant du serveur et l'empreinte mémorisés. Une nouvelle adresse IP ne nécessite pas de désactiver TLS."
+          ]
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Flux",
+            "Port / portée"
+          ],
+          "rows": [
+            [
+              "Application vers passerelle",
+              "TCP 8443 sur le LAN."
+            ],
+            [
+              "Découverte mDNS",
+              "UDP 5353 ; le routeur doit autoriser le multicast local."
+            ],
+            [
+              "Vision et moteur de score",
+              "Ports privés 50051 et 9910 ; ne pas les exposer au téléphone."
+            ]
+          ],
+          "widths": [
+            165,
+            348
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Le script scripts/enable-lan.ps1 configure les règles Windows pour les sous-réseaux directement locaux (LocalSubnet). Il se lance dans un PowerShell administrateur. Ces règles suivent le réseau utilisé par le PC ; elles n'ouvrent pas le service à Internet."
+        },
+        {
+          "type": "h",
+          "text": "Passer d'une version 0.1.x à 0.2.0"
+        },
+        {
+          "type": "bullets",
+          "items": [
+            "Arrêter les deux serveurs et sauvegarder l'ancien dossier. Extraire le nouveau code dans un dossier neuf, sans lancer setup.ps1 pour le moment.",
+            "Depuis ce nouveau dossier, lancer scripts/migrate-local-data.ps1 avec -From et le chemin de l'ancien serveur. Il copie les secrets, certificats, compte et identité du PC ; il refuse une destination déjà initialisée. Exécuter ensuite scripts/setup.ps1, suivant README.md.",
+            "Utiliser l'application et le serveur 0.2.0 ensemble. L'application vérifie le marqueur de protocole face-person-expression-v2 ; un ancien serveur demande une mise à jour.",
+            "Les anciens comptes restent dans le serveur migré. La nouvelle application ne peut pas importer les identifiants privés de l'ancienne : refaire l'appairage, créer un profil avec un pseudonyme encore inutilisé et enregistrer son visage. Les anciens gabarits ne sont pas convertis."
+          ]
+        },
+        {
+          "type": "note",
+          "title": "PC invisible ou connexion interrompue",
+          "text": "Éviter les réseaux invités avec isolation des clients. Vérifier le terminal, le pare-feu, le VPN et les changements de certificat. L'appairage initial doit être confirmé sur un réseau de confiance ; mDNS ne constitue pas une preuve d'identité."
+        }
+      ]
+    },
+    {
+      "title": "Essayer directement dans MATLAB",
+      "subtitle": "Un script à coller ; la même inférence et le même contrat de décision.",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Après l'installation du projet et le téléchargement des modèles, ouvrir matlab-engine/THE_VAULT_FACE_DEMO.m. Coller le fichier entier dans la fenêtre de commande MATLAB, ou l'ouvrir dans l'éditeur et cliquer sur Run. Aucune fonction locale à recoller séparément n'est nécessaire."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Étape du script",
+            "Comportement"
+          ],
+          "rows": [
+            [
+              "Choix du projet",
+              "Sélectionner le dossier contenant vault_core, .venv et matlab-engine."
+            ],
+            [
+              "Python du projet",
+              "Le script configure pyenv avec Python 3.11, en processus séparé. Si un autre interpréteur est déjà chargé, redémarrer MATLAB et relancer le script."
+            ],
+            [
+              "Premier enregistrement",
+              "La webcam guide la même séquence de 6,5 s ; le gabarit reste en mémoire."
+            ],
+            [
+              "Essai d'ouverture",
+              "Appuyer sur Entrée, réaliser le défi de vivacité puis répéter les expressions. MATLAB affiche le verdict global et les deux contrôles."
+            ]
+          ],
+          "widths": [
+            140,
+            373
+          ]
+        },
+        {
+          "type": "h",
+          "text": "Ce qui est exactement partagé"
+        },
+        {
+          "type": "p",
+          "text": "vault_core/face_runtime.py fournit l'extraction à la fois au serveur et au script MATLAB : mêmes fichiers YuNet, SFace et MediaPipe, mêmes contrôles SHA-256, même alignement, mêmes coefficients. Le script appelle ensuite les fonctions .m de matlab-engine/src pour préparer et comparer les signaux."
+        },
+        {
+          "type": "note",
+          "title": "Aucun serveur requis pour ce test",
+          "text": "Cette démonstration webcam ne passe pas par FastAPI. Elle utilise la licence du MATLAB ouvert. Compiler SDK, MATLAB Runtime, Image Acquisition Toolbox et Deep Learning Toolbox ne sont pas requis pour ce parcours."
+        },
+        {
+          "type": "h",
+          "text": "Comparer les deux implémentations numériques"
+        },
+        {
+          "type": "code",
+          "text": "& .\\.venv\\Scripts\\python.exe .\\scripts\\verify_matlab.py"
+        },
+        {
+          "type": "p",
+          "text": "Cette commande doit être exécutée depuis PowerShell, avec un MATLAB installé et activé. Elle lance les tests MATLAB et compare ses résultats à la référence Python sur des données synthétiques. Le rapport n'est écrit dans .local/matlab-face-validation.json que si tous les contrôles réussissent."
+        },
+        {
+          "type": "p",
+          "text": "La webcam se libère après annulation ou erreur ; Q ou Échap annule. Le script n'enregistre ni images ni gabarits sur disque. MATLAB n'étant pas installé dans l'environnement de validation, le nouveau chemin natif reste non exécuté et non validé."
+        }
+      ]
+    },
+    {
+      "title": "Données, qualité et reprise",
+      "subtitle": "Les limites sont explicites ; aucune image de caméra n'est conservée par le pipeline.",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Donnée",
+            "Traitement et conservation"
+          ],
+          "rows": [
+            [
+              "Images JPEG",
+              "Transit chiffré vers le PC, décodage et inférence en mémoire ; aucune écriture de photos ou vidéos par l'application serveur."
+            ],
+            [
+              "Gabarit biométrique",
+              "Identité moyenne et signal d'expressions chiffrés en AES-256-GCM. La clé est conservée hors base, dans la configuration privée du poste."
+            ],
+            [
+              "Capture et session",
+              "Descripteurs temporaires en mémoire ou Redis selon le déploiement ; durée de session limitée. Une session invalidée ne doit pas réapparaître après un traitement lent."
+            ],
+            [
+              "Journal de tentative",
+              "Résultat, scores et temps ; purge des entrées de plus de 30 jours."
+            ],
+            [
+              "Compte et accès",
+              "Jeton d'administration du compte distinct du jeton du coffre ; accès au coffre de 15 minutes après réussite. La suppression révoque compte, gabarits et journaux."
+            ]
+          ],
+          "widths": [
+            130,
+            383
+          ]
+        },
+        {
+          "type": "h",
+          "text": "Ce que l'utilisateur doit voir"
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Situation",
+            "Résultat attendu"
+          ],
+          "rows": [
+            [
+              "Deux visages ou faible qualité",
+              "Consigne de cadrage ou de lumière ; aucune acceptation sur une image ambiguë."
+            ],
+            [
+              "Traitement momentanément lent",
+              "Avertissement après 4 s ; attente bornée à 12 s pour une réponse de capture. Une reprise du suivi efface l'erreur transitoire."
+            ],
+            [
+              "Séquence incorrecte ou incomplète",
+              "Une nouvelle prise est possible après le rejet. Une erreur de qualité n'est pas comptée comme un imposteur."
+            ],
+            [
+              "Moteur de score indisponible",
+              "Tant que la session reste valide, réessayer le score avec la même capture, sans refaire la prise."
+            ],
+            [
+              "Vrai refus de comparaison",
+              "Le coffre reste fermé. Trois échecs consécutifs verrouillent le compte pour 5 minutes."
+            ]
+          ],
+          "widths": [
+            165,
+            348
+          ]
+        },
+        {
+          "type": "note",
+          "title": "Portée du démonstrateur",
+          "text": "Le défi aléatoire de clignement ou rotation et les repères de profondeur sont une vivacité basique. Ils ne prouvent pas une résistance aux photos, vidéos, injections ou imitations. Le coffre protège un mème ; aucune certification biométrique n'est revendiquée."
+        }
+      ]
+    },
+    {
+      "title": "Tests simples à refaire",
+      "subtitle": "Procédure courte sur un PC et un téléphone, avant toute démonstration.",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Utiliser un environnement lumineux, un seul visage dans le cadre et une connexion locale stable. Noter version de l'APK, système Android, moteur actif, modèle de PC et éventuels messages du terminal."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Essai",
+            "Action",
+            "Résultat attendu"
+          ],
+          "rows": [
+            [
+              "1. Santé",
+              "Lancer le serveur puis connecter l'application au PC.",
+              "Vision et score prêts ; MATLAB identifié si ce mode est demandé."
+            ],
+            [
+              "2. Enrôlement",
+              "Créer un compte et suivre les cinq consignes de la capture.",
+              "Une seule prise valide suffit ; aucun choix corps ou main."
+            ],
+            [
+              "3. Même personne",
+              "Ouvrir, passer la vivacité et répéter la séquence.",
+              "Les deux contrôles passent ; le mème apparaît."
+            ],
+            [
+              "4. Autre personne",
+              "Un volontaire consentant reproduit la même séquence.",
+              "L'identité doit échouer ; aucune ouverture."
+            ],
+            [
+              "5. Autres expressions",
+              "Même personne, ordre inversé ou visage uniquement neutre.",
+              "Qualité/séquence refusée ou expressions non correspondantes ; aucune ouverture."
+            ],
+            [
+              "6. Mauvais cadrage",
+              "Sortir du cadre, masquer le visage ou présenter deux visages.",
+              "Guidage clair ; recommencer sans faux succès."
+            ],
+            [
+              "7. Reprise réseau",
+              "Couper brièvement le Wi-Fi ou arrêter le serveur pendant une prise.",
+              "Erreur compréhensible ; l'application reste ouverte et permet de réessayer."
+            ],
+            [
+              "8. Retour au PC",
+              "Redémarrer le serveur sans changer ses clés ; relancer l'application.",
+              "Le PC déjà appairé est retrouvé s'il reste joignable."
+            ],
+            [
+              "9. Migration",
+              "Conserver les fichiers privés d'un serveur 0.1.x puis migrer.",
+              "Anciennes données serveur conservées ; nouvelle app appairée et nouveau profil créé avec un pseudonyme libre."
+            ],
+            [
+              "10. Effacement",
+              "Supprimer le compte depuis les réglages.",
+              "Compte, gabarits et journal supprimés ; anciens accès refusés."
+            ]
+          ],
+          "widths": [
+            75,
+            215,
+            223
+          ]
+        },
+        {
+          "type": "note",
+          "title": "Pour isoler un refus",
+          "text": "Refaire le test avec le script MATLAB et sa webcam, puis consulter les diagnostics des deux contrôles. Une distance faible sur des exemples synthétiques n'établit pas un taux de réussite en conditions réelles."
+        },
+        {
+          "type": "p",
+          "text": "Pour la recette finale : répéter les essais sur le vivo Y04, puis sur d'autres téléphones ; mesurer le trajet complet caméra-réseau-serveur-écran et évaluer plusieurs personnes sur plusieurs sessions. Le guide TESTING.md détaille les commandes et les messages utiles."
+        }
+      ]
+    },
+    {
+      "title": "Preuves, limites et livrables",
+      "subtitle": "État de la révision au 30 novembre 2026 ; les inconnues restent identifiées.",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Élément",
+            "État documenté"
+          ],
+          "rows": [
+            [
+              "Inférence IA réelle",
+              "YuNet, SFace et MediaPipe exécutés sur une image publique officielle, répétée 16 fois : 468 repères, 52 coefficients, 128 valeurs d'identité."
+            ],
+            [
+              "Temps d'inférence local",
+              "Dernier essai : 15 passages après initialisation, médiane 96,20 ms et p95 208,89 ms, pendant une compilation Android concurrente. JPEG limité à 640 pixels, qualité 70, CPU local. Source : docs/vision-smoke.json."
+            ],
+            [
+              "Portée de cette mesure",
+              "Image fixe répétée, sans téléphone ni aller-retour réseau. La charge du PC change la latence ; l'ancien essai au repos n'est pas la mesure finale. Ce n'est ni une fréquence mobile garantie, ni une mesure de précision biométrique."
+            ],
+            [
+              "Logique et erreurs",
+              "56 tests Python, 16 tests Flutter et 4 tests Android de découverte réussis. Les 4 tests Android ont été rejoués sur l'identifiant final .face et la configuration de signature finale : aucun échec, erreur ou test ignoré. Un essai réel sur téléphone reste nécessaire. Commandes : TESTING.md."
+            ],
+            [
+              "MATLAB natif et téléphone",
+              "Tests .m et comparateur fournis. MATLAB n'est pas installé dans l'environnement de validation : exécution native et recette complète sur téléphone physique restent à réaliser."
+            ],
+            [
+              "APK et publication",
+              "Version d'essai GitHub 0.2.0 en préparation. La clé originale étant perdue, THE VAULT Face utilise une nouvelle clé et un identifiant distinct, sans écraser l'ancienne app. Le mainteneur sauvegarde la nouvelle clé en privé ; elle ne doit jamais être publiée."
+            ]
+          ],
+          "widths": [
+            135,
+            378
+          ]
+        },
+        {
+          "type": "h",
+          "text": "Références et reproduction"
+        },
+        {
+          "type": "p",
+          "text": "Le dépôt : <link href=\"https://github.com/FediMechergui/the-vault\">github.com/FediMechergui/the-vault</link>. Les sources éditables du présent document sont dans docs/specification/specification-v2.0.json ; scripts/build_specification.py reconstruit le PDF et refuse les débordements."
+        },
+        {
+          "type": "p",
+          "text": "Les modèles proviennent de <link href=\"https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models\">OpenCV Zoo, révision figée</link>, et de <link href=\"https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker\">MediaPipe Face Landmarker</link>. Les empreintes exactes et notices sont conservées dans le projet."
+        },
+        {
+          "type": "p",
+          "text": "Compatibilité Python de MATLAB : <link href=\"https://www.mathworks.com/support/requirements/python-compatibility.html\">table officielle MathWorks</link>. Installation du projet : README.md ; essais : TESTING.md ; essai indépendant : matlab-engine/THE_VAULT_FACE_DEMO.m."
+        },
+        {
+          "type": "note",
+          "title": "À ne pas confondre",
+          "text": "Les cibles initiales FAR < 1 %, EER < 10 %, 15 images/s et latence < 300 ms ne sont pas des résultats de cette révision. L'original et les éditions 1.1 et 1.3 restent des archives ; la présente édition décrit le nouveau périmètre."
+        }
+      ]
+    }
+  ]
+}

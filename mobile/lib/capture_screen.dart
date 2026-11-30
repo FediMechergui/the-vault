@@ -13,6 +13,14 @@ import 'frame_encoder.dart';
 import 'response_deadline.dart';
 import 'screens.dart' show demoMode;
 
+String faceRecordingPrompt(int elapsedMs) {
+  if (elapsedMs < 1500) return 'Face forward. Keep your face relaxed.';
+  if (elapsedMs < 3000) return 'Smile and hold it.';
+  if (elapsedMs < 4000) return 'Relax your face again.';
+  if (elapsedMs < 5500) return 'Open your mouth and hold it.';
+  return 'Close your mouth. Relax your face.';
+}
+
 class CaptureScreen extends StatefulWidget {
   final VaultApi api;
   final Map<String, dynamic> session;
@@ -37,14 +45,12 @@ class _CaptureScreenState extends State<CaptureScreen>
   Future<void>? cameraShutdown;
   late Map<String, dynamic> challenge;
   Map<String, dynamic> tracking = {};
-  final List<Offset> trail = [];
   bool ready = false,
       sending = false,
       awaiting = false,
       capturing = false,
       deciding = false,
       live = false,
-      drawn = false,
       stopped = false;
   int frameId = 0, lastSent = 0, countdown = 0, completed = 0, received = 0;
   final Stopwatch fpsWatch = Stopwatch()..start();
@@ -54,7 +60,6 @@ class _CaptureScreenState extends State<CaptureScreen>
   String? streamNotice;
   bool transientTrackingError = false;
   String? lastScore;
-  String get layer => challenge['layer'] as String;
   String get sid => widget.session['session_id'];
   String get secret => widget.session['session_token'];
   @override
@@ -63,7 +68,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     WidgetsBinding.instance.addObserver(this);
     challenge = Map<String, dynamic>.from(widget.session['challenge']);
     live = challenge['liveness'] == null;
-    frameDeadline = _deadline('gesture tracking');
+    frameDeadline = _deadline('face tracking');
     commandDeadline = _deadline('the capture command');
     _initialize();
   }
@@ -84,6 +89,7 @@ class _CaptureScreenState extends State<CaptureScreen>
 
   Future<void> _initialize() async {
     try {
+      validateFaceChallenge(challenge);
       // A server enrollment/auth session exists only after the account consent gate.
       final cameras = await availableCameras();
       if (!mounted || stopped) return;
@@ -246,23 +252,6 @@ class _CaptureScreenState extends State<CaptureScreen>
         tracking = message;
         live =
             message['liveness_passed'] == true || challenge['liveness'] == null;
-        if (layer == 'hand' && capturing && message['drawing'] == true) {
-          if (!drawn) {
-            drawn = true;
-            captureWatch.reset();
-          }
-          final points = message['landmarks'] as List;
-          if (points.length > 8 && message['quality'] == true) {
-            trail.add(
-              Offset(
-                (points[8][0] as num).toDouble(),
-                (points[8][1] as num).toDouble(),
-              ),
-            );
-            if (trail.length > 180) trail.removeAt(0);
-          }
-        }
-        if (capturing && message['trace_done'] == true) _finish();
         setState(() {});
         break;
       case 'capturing':
@@ -270,7 +259,6 @@ class _CaptureScreenState extends State<CaptureScreen>
         streamNotice = null;
         capturing = true;
         deciding = false;
-        drawn = false;
         captureWatch
           ..reset()
           ..start();
@@ -282,9 +270,7 @@ class _CaptureScreenState extends State<CaptureScreen>
             () => progress = (captureWatch.elapsedMilliseconds / duration)
                 .clamp(0, 1),
           );
-          if (layer == 'hand' && !drawn) {
-            if (captureWatch.elapsedMilliseconds > 11000) _finish();
-          } else if (captureWatch.elapsedMilliseconds >= duration) {
+          if (captureWatch.elapsedMilliseconds >= duration) {
             _finish();
           }
         });
@@ -302,7 +288,6 @@ class _CaptureScreenState extends State<CaptureScreen>
         } else {
           setState(() {
             progress = 0;
-            trail.clear();
           });
           HapticFeedback.lightImpact();
         }
@@ -331,7 +316,7 @@ class _CaptureScreenState extends State<CaptureScreen>
         awaiting = false;
         setState(() {
           error = message['message'] == 'Vision service unavailable'
-              ? 'Gesture tracking on the PC is temporarily unavailable. Retrying the next frame…'
+              ? 'Face tracking on the PC is temporarily unavailable. Retrying the next frame…'
               : message['message'];
           deciding = false;
         });
@@ -347,7 +332,6 @@ class _CaptureScreenState extends State<CaptureScreen>
     if (!ready || capturing || deciding || countdown > 0 || !live) return;
     setState(() {
       error = null;
-      trail.clear();
       progress = 0;
     });
     for (var i = 3; i > 0; i--) {
@@ -377,21 +361,24 @@ class _CaptureScreenState extends State<CaptureScreen>
   }
 
   Future<void> _decide() async {
-    setState(() => deciding = true);
+    setState(() {
+      deciding = true;
+      error = null;
+    });
     try {
       if (widget.enrollment) {
-        final result = await widget.api.request(
+        await widget.api.request(
           'POST',
-          '/api/v1/enroll/$layer/commit',
+          '/api/v1/enroll/face/commit',
           data: {'session_id': sid},
         );
         stopped = true;
         await _stopCamera();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          const SnackBar(
             content: Text(
-              '${layer.toUpperCase()} recorded · ${result['engine']}',
+              'Face and expressions recorded. Your vault is ready.',
             ),
           ),
         );
@@ -419,21 +406,14 @@ class _CaptureScreenState extends State<CaptureScreen>
                   (result['locked_until'] as num) >
                       DateTime.now().millisecondsSinceEpoch / 1000
                   ? 'Three unsuccessful attempts. Your vault is locked for five minutes.'
-                  : 'That wasn’t your enrolled gesture. Go back and try again.';
+                  : 'Your face or expression sequence did not match. Both are required. Go back and try again.';
               deciding = false;
             });
           }
         } else {
-          HapticFeedback.mediumImpact();
-          setState(() {
-            challenge = Map<String, dynamic>.from(result['challenge']);
-            live = challenge['liveness'] == null;
-            completed = 0;
-            progress = 0;
-            trail.clear();
-            deciding = false;
-            tracking = {};
-          });
+          _fail(
+            'This server returned an unsupported workflow. Update the PC server to version 0.2.0 or later.',
+          );
         }
       }
     } catch (e) {
@@ -441,6 +421,12 @@ class _CaptureScreenState extends State<CaptureScreen>
         setState(() {
           error = friendlyError(e);
           deciding = false;
+          // A quality rejection clears the capture on the PC. A transport or
+          // scoring outage keeps it there so the user can retry that check.
+          if (e is VaultException && e.statusCode == 422) {
+            completed = 0;
+            progress = 0;
+          }
         });
       }
     }
@@ -515,11 +501,8 @@ class _CaptureScreenState extends State<CaptureScreen>
           }[challenge['liveness']] ??
           'Follow the liveness challenge.';
     }
-    return {
-      'face': 'Repeat your two secret expressions in the same order.',
-      'body': 'Set your phone down. Repeat your 3–6 second dance.',
-      'hand': 'Open your hand. Pinch, release and draw. Pinch again to finish.',
-    }[layer]!;
+    if (capturing) return faceRecordingPrompt(captureWatch.elapsedMilliseconds);
+    return 'Follow the prompts: relax, smile, relax, open your mouth, relax.';
   }
 
   @override
@@ -546,8 +529,8 @@ class _CaptureScreenState extends State<CaptureScreen>
                       Expanded(
                         child: Eyebrow(
                           widget.enrollment
-                              ? 'Enrollment / $layer'
-                              : 'Challenge ${challenge['step']} of ${challenge['total']}',
+                              ? 'Record your face'
+                              : 'Check face and expressions',
                         ),
                       ),
                       if (demoMode) const Eyebrow('Live', color: lime),
@@ -561,11 +544,7 @@ class _CaptureScreenState extends State<CaptureScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          {
-                            'face': 'A familiar face.',
-                            'body': 'Make your move.',
-                            'hand': 'Leave your mark.',
-                          }[layer]!,
+                          'A familiar face.',
                           style: Theme.of(context).textTheme.headlineMedium,
                         ),
                         const SizedBox(height: 12),
@@ -590,9 +569,7 @@ class _CaptureScreenState extends State<CaptureScreen>
                                   CameraPreview(camera!),
                                 CustomPaint(
                                   painter: TrackingPainter(
-                                    layer: layer,
                                     points: landmarks,
-                                    trail: trail,
                                     quality: quality,
                                     demo: demoMode,
                                     mirror:
@@ -681,6 +658,20 @@ class _CaptureScreenState extends State<CaptureScreen>
                           ),
                         ),
                         const SizedBox(height: 18),
+                        if (capturing) ...[
+                          Text(
+                            faceRecordingPrompt(
+                              captureWatch.elapsedMilliseconds,
+                            ),
+                            key: const ValueKey('face-recording-prompt'),
+                            style: const TextStyle(
+                              color: lime,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         ClipRRect(
                           borderRadius: BorderRadius.circular(5),
                           child: LinearProgressIndicator(
@@ -696,15 +687,11 @@ class _CaptureScreenState extends State<CaptureScreen>
                           children: [
                             Eyebrow(
                               widget.enrollment
-                                  ? 'Take ${(completed + 1).clamp(1, challenge['repetitions'])} / ${challenge['repetitions']}'
-                                  : 'Encrypted session',
+                                  ? 'One face recording'
+                                  : 'Both checks required',
                             ),
                             Eyebrow(
-                              layer == 'hand'
-                                  ? (tracking['drawing'] == true
-                                        ? 'Drawing…'
-                                        : 'Pinch to trace')
-                                  : '${(challenge['duration_ms'] / 1000).toStringAsFixed(1)} seconds',
+                              '${(challenge['duration_ms'] / 1000).toStringAsFixed(1)} seconds',
                             ),
                           ],
                         ),
@@ -740,18 +727,21 @@ class _CaptureScreenState extends State<CaptureScreen>
                         else
                           VaultButton(
                             deciding
-                                ? 'Comparing your movement…'
+                                ? 'Checking face and expressions…'
                                 : capturing
                                 ? 'Capturing…'
                                 : countdown > 0
                                 ? 'Get ready…'
                                 : !live
                                 ? 'Complete the liveness check'
-                                : 'Start ${widget.enrollment ? 'take ${completed + 1}' : 'challenge'}',
+                                : widget.enrollment
+                                ? 'Record my face'
+                                : 'Verify and open',
                             onPressed:
                                 ready &&
                                     live &&
                                     !capturing &&
+                                    completed == 0 &&
                                     countdown == 0 &&
                                     quality
                                 ? _countdown
@@ -765,13 +755,13 @@ class _CaptureScreenState extends State<CaptureScreen>
                                     ? challenge['repetitions']
                                     : 1))
                           TextButton(
-                            onPressed: _decide,
+                            onPressed: deciding ? null : _decide,
                             child: const Text('Retry scoring'),
                           ),
                         const SizedBox(height: 12),
                         const Center(
                           child: Text(
-                            'Images disappear. Only your pattern remains.',
+                            'Images disappear. Your encrypted face template remains.',
                             style: TextStyle(color: muted, fontSize: 10),
                           ),
                         ),
@@ -789,152 +779,41 @@ class _CaptureScreenState extends State<CaptureScreen>
 }
 
 class TrackingPainter extends CustomPainter {
-  final String layer;
   final List points;
-  final List<Offset> trail;
   final bool quality, demo, mirror;
   TrackingPainter({
-    required this.layer,
     required this.points,
-    required this.trail,
     required this.quality,
     required this.demo,
     required this.mirror,
   });
-  static const handEdges = [
-    [0, 1],
-    [1, 2],
-    [2, 3],
-    [3, 4],
-    [0, 5],
-    [5, 6],
-    [6, 7],
-    [7, 8],
-    [5, 9],
-    [9, 10],
-    [10, 11],
-    [11, 12],
-    [9, 13],
-    [13, 14],
-    [14, 15],
-    [15, 16],
-    [13, 17],
-    [17, 18],
-    [18, 19],
-    [19, 20],
-    [17, 0],
-  ];
-  static const bodyEdges = [
-    [11, 12],
-    [11, 13],
-    [13, 15],
-    [12, 14],
-    [14, 16],
-    [11, 23],
-    [12, 24],
-    [23, 24],
-    [23, 25],
-    [25, 27],
-    [24, 26],
-    [26, 28],
-    [27, 31],
-    [28, 32],
-  ];
+
   @override
   void paint(Canvas canvas, Size size) {
-    Offset point(dynamic p) => Offset(
-      (mirror ? 1 - (p[0] as num) : (p[0] as num)) * size.width,
-      (p[1] as num) * size.height,
-    );
     final paint = Paint()
       ..color = quality ? lime : muted
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
-    if (layer == 'face') {
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(size.width / 2, size.height * 0.46),
-          width: size.width * 0.67,
-          height: size.height * 0.65,
-        ),
-        paint,
-      );
-    }
-    if (layer == 'body' && points.isEmpty) {
-      final ghost = Paint()
-        ..color = lime.withValues(alpha: 0.22)
-        ..strokeWidth = 3
-        ..style = PaintingStyle.stroke;
-      canvas.drawCircle(
-        Offset(size.width / 2, size.height * 0.2),
-        size.width * 0.07,
-        ghost,
-      );
-      canvas.drawPath(
-        Path()
-          ..moveTo(size.width * 0.25, size.height * 0.44)
-          ..lineTo(size.width * 0.5, size.height * 0.3)
-          ..lineTo(size.width * 0.75, size.height * 0.44)
-          ..moveTo(size.width * 0.5, size.height * 0.3)
-          ..lineTo(size.width * 0.5, size.height * 0.58)
-          ..lineTo(size.width * 0.35, size.height * 0.82)
-          ..moveTo(size.width * 0.5, size.height * 0.58)
-          ..lineTo(size.width * 0.65, size.height * 0.82),
-        ghost,
-      );
-    }
-    if (demo || layer != 'face') {
-      final edges = layer == 'hand'
-          ? handEdges
-          : layer == 'body'
-          ? bodyEdges
-          : <List<int>>[];
-      for (final edge in edges) {
-        if (points.length > edge[1]) {
-          canvas.drawLine(
-            point(points[edge[0]]),
-            point(points[edge[1]]),
-            paint,
-          );
-        }
-      }
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(size.width / 2, size.height * 0.46),
+        width: size.width * 0.67,
+        height: size.height * 0.65,
+      ),
+      paint,
+    );
+    if (demo) {
       for (final p in points) {
+        final point = Offset(
+          (mirror ? 1 - (p[0] as num) : (p[0] as num)) * size.width,
+          (p[1] as num) * size.height,
+        );
         canvas.drawCircle(
-          point(p),
-          layer == 'face' ? 0.9 : 2,
+          point,
+          0.9,
           Paint()..color = lime.withValues(alpha: quality ? 0.8 : 0.3),
         );
       }
-    }
-    if (trail.length > 1) {
-      final path = Path();
-      for (var i = 0; i < trail.length; i++) {
-        final p = Offset(
-          (mirror ? 1 - trail[i].dx : trail[i].dx) * size.width,
-          trail[i].dy * size.height,
-        );
-        if (i == 0) {
-          path.moveTo(p.dx, p.dy);
-        } else {
-          path.lineTo(p.dx, p.dy);
-        }
-      }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = lime.withValues(alpha: 0.2)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 9
-          ..strokeCap = StrokeCap.round,
-      );
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = lime
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..strokeCap = StrokeCap.round,
-      );
     }
   }
 

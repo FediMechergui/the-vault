@@ -23,6 +23,7 @@ from sqlalchemy import select, delete, text
 from sqlalchemy.exc import IntegrityError
 
 from vault_core.scoring import REPETITIONS, prepare, fuse_scores
+from vault_core.face import compatible, FACE_VERSION, EXPRESSION_SEQUENCE
 from .config import Settings
 from .storage import Database, User, Template, Attempt, Setting, VaultItem
 from .state import SessionStore, new_state, reset_capture, capture_payload, observe_liveness
@@ -31,7 +32,7 @@ from .errors import VisionFailure
 
 logger = logging.getLogger('thevault.capture')
 
-Layer = Literal["face", "body", "hand"]
+Layer = Literal["face"]
 
 
 class CreateUser(BaseModel):
@@ -40,7 +41,7 @@ class CreateUser(BaseModel):
 
 
 class Sequence(BaseModel):
-    layers: list[Layer] = Field(min_length=1, max_length=3)
+    layers: list[Layer] = Field(min_length=1, max_length=1)
     randomized: bool = False
 
 
@@ -96,7 +97,7 @@ def create_app(config=None, vision=None, scorer=None):
             await scorer.close()
             database.engine.dispose()
 
-    app = FastAPI(title="THE VAULT", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="THE VAULT", version="0.2.0", lifespan=lifespan)
     app.add_middleware(CORSMiddleware,
         allow_origins=os.getenv("ALLOWED_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080").split(","),
         allow_methods=["GET", "POST", "PUT", "DELETE"],
@@ -162,7 +163,8 @@ def create_app(config=None, vision=None, scorer=None):
     def challenge(state):
         layer = state["layers"][state["index"]]
         return {"layer": layer, "step": state["index"] + 1, "total": len(state["layers"]),
-                "duration_ms": {"face": 3800, "body": 5000, "hand": 8000}[layer],
+                "duration_ms": 6500, "workflow": "face-person-expression-v2",
+                "expression_sequence": EXPRESSION_SEQUENCE,
                 "liveness": state["live_challenge"] if layer == "face" and not state["live_done"] else None,
                 "repetition": len(state["captures"]) + 1,
                 "repetitions": REPETITIONS[layer] if state["kind"] == "enroll" else 1}
@@ -186,16 +188,19 @@ def create_app(config=None, vision=None, scorer=None):
     async def profile(uid=Depends(management)):
         with database.session() as db:
             user = db.get(User, uid)
-            layers = list(db.scalars(select(Template.layer).where(Template.user_id == uid)))
-            return {"id": uid, "pseudo": user.pseudo, "sequence": user.sequence,
-                    "randomized": bool(user.randomized), "enrolled": layers, "locked_until": user.locked_until}
+            template = db.get(Template, (uid, "face"))
+            ready = template is not None and compatible(database.decrypt(template))
+            return {"id": uid, "pseudo": user.pseudo, "sequence": ["face"],
+                    "randomized": False, "enrolled": ["face"] if ready else [],
+                    "needs_reenrollment": not ready, "workflow": "face-person-expression-v2",
+                    "locked_until": user.locked_until}
 
     @app.put("/api/v1/users/{uid}/sequence")
     async def sequence(uid: str, body: Sequence, owner=Depends(management)):
         if uid != owner:
             raise HTTPException(403, "This is not your vault")
-        if len(set(body.layers)) != len(body.layers) or body.randomized and len(body.layers) != 3:
-            raise HTTPException(422, "Choose distinct layers; randomized mode requires all three")
+        if body.layers != ["face"] or body.randomized:
+            raise HTTPException(422, "This version uses your face and expressions in one recording")
         async with sessions.lock(f"user:{uid}"):
             with database.session.begin() as db:
                 user = db.get(User, uid)
@@ -228,6 +233,9 @@ def create_app(config=None, vision=None, scorer=None):
             try:
                 result = await scorer.call("enroll", layer, captures=state["captures"])
             except ValueError as exc:
+                state["captures"] = []
+                reset_capture(state)
+                await save_active_state(state)
                 raise HTTPException(422, str(exc)) from None
             except Exception:
                 raise HTTPException(503, "Scoring engine unavailable; retry shortly") from None
@@ -239,8 +247,11 @@ def create_app(config=None, vision=None, scorer=None):
                     encrypted = database.encrypt(owner, layer, result["template"])
                     if existing:
                         existing.features, existing.updated_at = encrypted, time.time()
+                        existing.version = FACE_VERSION
                     else:
-                        db.add(Template(user_id=owner, layer=layer, features=encrypted))
+                        db.add(Template(user_id=owner, layer=layer, features=encrypted, version=FACE_VERSION))
+                    user = db.get(User, owner)
+                    user.sequence, user.randomized = ["face"], 0
                 await invalidate_user(owner)
             await vision.release(state["id"])
             return {"enrolled": layer, "engine": result["engine"],
@@ -258,15 +269,11 @@ def create_app(config=None, vision=None, scorer=None):
                     raise HTTPException(423, {"message": "Vault locked", "retry_after": int(user.locked_until - time.time()) + 1})
                 if user.locked_until:
                     user.failures, user.locked_until = 0, 0
-                layers = list(user.sequence)
-                enrolled = list(db.scalars(select(Template.layer).where(Template.user_id == user.id)))
-                if any(layer not in enrolled for layer in layers):
-                    raise HTTPException(409, "Enroll every selected layer first")
-                if user.randomized:
-                    secrets.SystemRandom().shuffle(layers)
+                layers = ["face"]
+                template = db.get(Template, (user.id, "face"))
+                if template is None or not compatible(database.decrypt(template)):
+                    raise HTTPException(409, "Record your face and expressions once with the updated app first")
                 state = new_state(user.id, "auth", layers)
-                if user.randomized:
-                    state["layers"].append(secrets.choice(layers))
             # Only one active authentication per account; new starts cannot bypass lockout.
             await invalidate_user(body.user_id)
             await sessions.put(state["id"], state)
@@ -399,7 +406,7 @@ def create_app(config=None, vision=None, scorer=None):
                         logger.warning('Capture processing failed: layer=%s error=%s', layer, type(exc).__name__)
                         await ws.send_json({"type": "error", "code": "vision_unavailable",
                             "frame_id": frame_id, "retryable": True,
-                            "message": "Gesture tracking on the PC is unavailable. Check its terminal; retrying the next frame."})
+                            "message": "Face tracking on the PC is unavailable. Check its terminal; retrying the next frame."})
                         continue
                     del blob
                     if data.get("quality", False):
@@ -426,7 +433,8 @@ def create_app(config=None, vision=None, scorer=None):
                                 if keep:
                                     sample = {"timestamp_ms": timestamp, "features": data["features"]}
                                     if layer == "face":
-                                        sample["geometry"] = data["geometry"]
+                                        sample["identity"] = data["identity"]
+                                        sample["model"] = data["model"]
                                     state["frames"].append(sample)
                     # Landmarks are live output only. Frame bytes are never persisted.
                     await save_active_state(state)

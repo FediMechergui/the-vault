@@ -20,12 +20,12 @@ class VisionClient:
         except grpc.RpcError as exc:
             if exc.code() == grpc.StatusCode.DEADLINE_EXCEEDED:
                 raise VisionFailure('vision_timeout',
-                    'Gesture processing on the PC took too long. Retrying the next frame.') from None
+                    'Face processing on the PC took too long. Retrying the next frame.') from None
             if exc.code() == grpc.StatusCode.INVALID_ARGUMENT:
                 raise VisionFailure('vision_frame',
                     'The PC could not process this camera frame. Retrying the next frame.') from None
             raise VisionFailure('vision_unavailable',
-                'Gesture tracking on the PC is unavailable. Check its terminal; retrying the next frame.') from None
+                'Face tracking on the PC is unavailable. Check its terminal; retrying the next frame.') from None
         return json.loads(reply.json)
 
     async def health(self):

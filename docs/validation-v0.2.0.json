@@ -1,0 +1,61 @@
+{
+  "date": "2026-11-30",
+  "version": "0.2.0",
+  "workflow": "face-person-expression-v2",
+  "python_tests_passed": 56,
+  "flutter_tests_passed": 16,
+  "android_discovery_tests_passed": 4,
+  "flutter_analysis": "no issues",
+  "android_package": "dev.thevault.the_vault.face",
+  "android_version_code": 4,
+  "apk_sha256": "d76c95be2716ce815600e38d63389531180d6cd9cff384fa2341fe1eac50be73",
+  "apk_signing_certificate_sha256": "dddaa7319f8e8b2ae04994600a222708763bc57a520159f8f73dc107327ef3c0",
+  "matlab_native_execution": "not run: MATLAB is not installed",
+  "physical_phone_trial": "not run",
+  "local_data_migration": "copy/preserve/overwrite-refusal checks passed",
+  "inference_smoke": {
+    "face": {
+      "fixture": "portrait.jpg",
+      "landmark_count": 468,
+      "feature_count": 52,
+      "quality": true,
+      "gesture": "smile",
+      "warm_inference_p50_ms": 96.20109999968918,
+      "warm_inference_p95_ms": 208.89349999970364,
+      "measurement": "Local CPU inference on a repeated public still image; not mobile end-to-end FPS."
+    }
+  },
+  "local_stack_smoke": {
+    "health": {
+      "ready": true,
+      "services": {
+        "vision": {
+          "ready": true,
+          "detail": "YuNet + SFace + MediaPipe CPU"
+        },
+        "scoring": {
+          "ready": true,
+          "engine": "python-reference",
+          "matlab": false
+        },
+        "database": {
+          "ready": true
+        },
+        "sessions": {
+          "ready": true,
+          "backend": "memory"
+        },
+        "media": {
+          "ready": true,
+          "backend": "local"
+        }
+      }
+    },
+    "blank_frame": {
+      "correctly_rejected": true,
+      "first_frame_round_trip_ms": 245.54330000000846,
+      "server_ms": 242.8
+    },
+    "credential_revoked_after_deletion": true
+  }
+}

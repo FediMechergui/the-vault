@@ -22,7 +22,7 @@ from src.detector import TrackerPool
 def main():
     pool = TrackerPool(ROOT / 'vision-py/models')
     report = {}
-    for layer, name, expected in [('face', 'portrait.jpg', 468), ('body', 'pose.jpg', 33), ('hand', 'pointing_up.jpg', 21)]:
+    for layer, name, expected in [('face', 'portrait.jpg', 468)]:
         with urlopen('https://storage.googleapis.com/mediapipe-assets/' + name, timeout=30) as response:
             raw = response.read()
         decoded = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
@@ -36,7 +36,10 @@ def main():
             result = pool.extract('official-fixture-' + layer, layer, jpeg, (i + 1) * 67)
             times.append((time.perf_counter() - started) * 1000)
         assert len(result['landmarks']) == expected, (layer, result.get('message'))
-        assert len(result['features']) == {'face': 52, 'body': 12, 'hand': 3}[layer]
+        assert len(result['features']) == 52
+        assert result['quality'], result['message']
+        assert len(result['identity']) == 128
+        assert abs(np.linalg.norm(result['identity']) - 1) < 1e-8
         report[layer] = {'fixture': name, 'landmark_count': len(result['landmarks']),
                          'feature_count': len(result['features']), 'quality': result['quality'],
                          'gesture': result.get('gesture'), 'warm_inference_p50_ms': float(np.median(times[1:])),

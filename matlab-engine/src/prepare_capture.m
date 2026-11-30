@@ -1,4 +1,8 @@
 function result = prepare_capture(layer,capture)
+if string(layer)=="face"
+    result = prepare_face_capture(capture);
+    return
+end
 t = capture.times(:)/1000;
 x = capture.values;
 assert(size(x,1)>=8 && all(isfinite(x(:))) && all(isfinite(t)), 'vault:Quality', 'Insufficient finite samples');
@@ -6,7 +10,6 @@ assert(length(t)==size(x,1) && all(diff(t)>0), 'vault:Timing', 'Invalid capture 
 assert(max(diff(t))<=0.4, 'vault:Quality', 'Tracking lost for too long; please retry');
 duration = t(end)-t(1);
 switch string(layer)
-    case "face", limits=[1.2,4.5]; dims=52;
     case "body", limits=[3,6.5]; dims=12;
     case "hand", limits=[0.7,8]; dims=3;
     otherwise, error('vault:Layer','Unknown layer');
@@ -27,11 +30,6 @@ switch string(layer)
     case "body"
         assert(max(std(x,1,1))>=0.025,'vault:Quality','Add a clear body movement');
         result = struct('signal',resample_signal([x,time_gradient(x,dt)/5]),'duration',duration);
-    case "face"
-        assert(max(max(x)-min(x))>=0.12,'vault:Quality','Perform your two expressions clearly');
-        g = capture.geometry;
-        assert(isequal(size(g),[length(t),60]) && all(isfinite(g(:))), 'vault:Quality','Invalid face geometry');
-        result = struct('signal',resample_signal(x),'geometry',median(g,1),'duration',duration);
 end
 end
 

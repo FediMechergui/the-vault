@@ -1,258 +1,162 @@
 # THE VAULT
 
-**Maximum security. Minimum secret.** Your face, a secret dance and a signature drawn in the air unlock one meme: **MECHNI FEHEM HATA CHY**.
+Your face **and** your recorded expressions unlock the vault. Version 0.2.0 replaces the former face/body/hand ritual with **one guided face recording**. The vault still reveals the captioned meme: **MECHNI FEHEM HATA CHY**.
 
-This repository contains the Android app, the PC server, real MediaPipe tracking, MATLAB scoring, setup tools, the original specification and the revised specification. It is a local biometric demonstration. See the [test guide](TESTING.md) before treating a successful build as a successful phone demonstration.
+## What changed
 
-## Download the right files
+1. Create an account and consent to camera processing.
+2. Record once for 6.5 seconds: **relax → smile → relax → open your mouth → relax**.
+3. To open the vault, complete a short random blink/head-turn prompt, then repeat the recording.
+4. **Both the person and expression sequence must match.** A good expression match cannot compensate for a different person.
 
-**[Release v0.1.3 — capture recovery](https://github.com/FediMechergui/the-vault/releases/tag/v0.1.3)** contains:
+Body gestures, air signatures, layer selection and randomized layer order are removed from the app and public service endpoints. Existing accounts and PC pairing are retained when their local data is preserved. Old recordings must be replaced once: they did not contain the new identity embeddings.
 
-| Download | Put it on | What it does |
-| --- | --- | --- |
-| [Android APK](https://github.com/FediMechergui/the-vault/releases/download/v0.1.3/the-vault-v0.1.3.apk) | Android phone | Signed app, version 0.1.3 / build 3; Android 10+ |
-| [Server and complete source ZIP](https://github.com/FediMechergui/the-vault/releases/download/v0.1.3/the-vault-server-v0.1.3.zip) | PC | Server, MATLAB functions, setup and update scripts, source and guides |
-| [Revised specification PDF](docs/THE_VAULT_Cahier_des_charges_v1.3.pdf) | Either | French specification, including startup and capture changes |
-| [Testing guide](TESTING.md) | Either | Simple checks, expected results and troubleshooting |
-| `SHA256SUMS.txt` in the release | Optional verification | Hashes of the attached files |
+This is a local biometric demonstration, not a certified anti-spoof lock. The expression and liveness checks do not prove resistance to photos, video replay or synthetic faces. Read [TESTING.md](TESTING.md) for the distinction between automated tests and a real phone trial.
 
-Install the APK over your existing app to retain its saved pairing and credentials. It includes the v0.1.2 startup-exit fix and now tolerates short capture delays, clears recovered tracking errors and reports failure categories. See [the capture update notes](docs/capture-recovery.md).
+## Downloads and compatibility
 
-## Update an existing PC server
+Source: [FediMechergui/the-vault](https://github.com/FediMechergui/the-vault). Download the matching files from the [v0.2.0 test release](https://github.com/FediMechergui/the-vault/releases/tag/v0.2.0): `the-vault-v0.2.0.apk` for Android and `the-vault-server-v0.2.0.zip` for the PC. **Version 0.2.0 requires the matching server and app**; v0.1.x APKs do not implement this workflow. The new app explicitly rejects an old server.
 
-For an existing v0.1.0–v0.1.2 server, keep its installation folder, data and certificates. Download and extract the v0.1.3 source ZIP into a **separate folder**. Stop the existing server with **Ctrl+C**, then run this from the newly extracted folder, substituting your existing server path:
+**Install as THE VAULT Face.** The original signing key was lost, so this version uses a new private release key and Android ID `dev.thevault.the_vault.face`. It installs alongside the old THE VAULT app without removing that app or its data. Pair your PC and create a **new profile with an unused pseudonym** in THE VAULT Face; the old phone credentials cannot be imported automatically. Future updates to this new app must retain its new signing key.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\update-capture-server.ps1 -ServerPath 'D:\THE-VAULT-v0.1.1\the-vault'
-```
+- [Revised French specification, revision 2.0](docs/THE_VAULT_Cahier_des_charges_v2.0.pdf)
+- [Paste-ready MATLAB demo](matlab-engine/THE_VAULT_FACE_DEMO.m)
+- [Simple testing and troubleshooting](TESTING.md)
+- [Original 18-page specification](The_Vaulte_Cahier_des_charges.pdf) (historical)
 
-The updater checks the existing files, backs them up under `.local/server-backups`, and updates three gateway files. It stops if it finds local code edits. It preserves `.env`, certificates, `.local/vault.db`, models, `.venv` and MATLAB settings. Restart the server **from its original folder** using your usual command:
+## Requirements
 
-```powershell
-Set-Location 'D:\THE-VAULT-v0.1.1\the-vault'
-& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend matlab-engine
-```
-
-Keep any `--matlab-root` argument your installation needs. The APK remains compatible with older servers, but installing this server patch also gives gesture processing its longer deadline and clearer diagnostics. Fresh installations should follow the steps below.
-
-## Before you start
-
-| Requirement | Details |
+| Component | Requirement |
 | --- | --- |
-| Phone | Android 10 or newer, front camera, permission to install the APK and use the camera |
-| PC | The Windows instructions below are the verified path. macOS/Linux commands are included later but have not been validated on those platforms. |
-| MATLAB | Complete desktop installation, activated for the same OS user who starts THE VAULT |
-| Toolboxes | **Signal Processing Toolbox** and **Statistics and Machine Learning Toolbox** |
-| Network | Phone and PC on the same reachable private IPv4 LAN; multicast/mDNS must be allowed. A PC on Ethernet and phone on Wi-Fi can work if the router bridges them. |
-| Internet | Needed for the first downloads, updates, and whenever your MATLAB activation requires it. Camera processing runs on the PC. |
-| Resources | The original plan recommends 16 GB RAM and four CPU cores. Leave several GB free for setup; MATLAB, Docker and local APK builds need additional space. These are planning recommendations, not a measured minimum. |
+| Phone | Android 10+, front camera, camera permission |
+| Computer | Windows instructions below; desktop MATLAB activated for the same OS user |
+| MATLAB | R2023b or newer for the demo's Python 3.11 bridge; a release supporting Python 3.11 for Engine use |
+| MATLAB add-ons | **No additional toolbox or Compiler SDK is needed for the face-only scorer** |
+| Python | Separate Python 3.11 environment, created by setup |
+| Network | Phone and PC on a reachable LAN; TCP 8443 and multicast UDP 5353 |
+| Downloads | Internet for dependencies, three model weights and any MATLAB activation required |
 
-**You do not need Docker, Flutter, Android Studio or Compiler SDK to use the downloaded APK with the local server.** Setup installs a separate Python 3.11 environment. MATLAB Online Basic and MATLAB Runtime alone cannot run the desktop Engine mode.
+The computer uses its own MATLAB licence. No licence is copied or shared with the phone. MATLAB Online Basic is not a desktop Engine installation. Docker, Flutter and Android Studio are unnecessary to run a released APK with the local server.
 
-## Windows: install once
+## Try it without MATLAB installed
 
-### 1. Check MATLAB
+The full face identity/expression AI runs on the PC using the same model weights in either mode. If MATLAB is not installed, complete setup below, then run the explicitly labelled Python reference scorer:
 
-Open desktop MATLAB normally as your own Windows user. Complete its activation if requested. In its Command Window, run:
-
-```matlab
-matlabroot
-ver
+```powershell
+& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend python-reference
 ```
 
-Keep the path printed by `matlabroot` if installation discovery later needs help. Confirm the two toolboxes above are installed. A toolbox listed by `ver` is not proof of a licence checkout: THE VAULT executes actual toolbox operations at startup and reports any failure.
+This mode has been tested here. It does not claim to execute MATLAB. Once desktop MATLAB is installed and activated, use `--backend matlab-engine` instead. The MATLAB source and paste-ready demo remain included; native MATLAB validation is still pending.
 
-### 2. Install uv
+## Windows: first installation
 
-Open a normal PowerShell window:
+Extract the complete source ZIP, open its `the-vault` folder in PowerShell, and check:
+
+```powershell
+Get-Item .\README.md, .\scripts\setup.ps1
+```
+
+Install uv if `uv --version` does not work, then reopen PowerShell:
 
 ```powershell
 winget install --id astral-sh.uv --exact
 ```
 
-Close and reopen PowerShell, then run `uv --version`. If `winget` is unavailable, use an installation method from the [official uv guide](https://docs.astral.sh/uv/getting-started/installation/). Skip installation if `uv --version` already succeeds.
-
-### 3. Extract the server and install its dependencies
-
-Download the server ZIP above. Use **Extract All**; do not run the program inside the ZIP. Open the extracted `the-vault` folder, right-click empty space, and choose **Open in Terminal**. Use a folder where you have write permission.
-
-Check that you are in the right folder:
+Install the server dependencies and the checksum-verified face models:
 
 ```powershell
-Get-Item README.md, scripts/setup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 ```
 
-Then run:
+Open desktop MATLAB normally, finish activation, and run `matlabroot` to find its installation folder. The server starts its own private Engine session; you do not have to leave the MATLAB desktop open.
+
+From an **Administrator PowerShell**, in the project folder, allow the local network once:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\enable-lan.ps1
 ```
 
-This creates `.venv`, installs Python dependencies, downloads the official MediaPipe models, generates protobuf bindings, and creates unique local credentials and a TLS certificate. It does not install or activate MATLAB. It preserves existing credentials. The final message begins **Setup complete**.
+The rule applies to directly connected local subnets on all network profiles. It does not open the app to the entire Internet or provide automatic discovery across routed VLANs.
 
-Git users can obtain the same source with `git clone https://github.com/FediMechergui/the-vault.git`, then `cd the-vault`. Git is not needed when using the ZIP.
-
-### 4. Allow local connections through Windows Firewall
-
-Open **PowerShell as Administrator**, change to the same extracted folder, and run:
+Return to a normal PowerShell in the project folder and start:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/enable-lan.ps1
+& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend matlab-engine
 ```
 
-This adds two inbound rules: **TCP 8443** for the app and **UDP 5353** for discovery. They apply to all Windows network profiles, including Public, but the remote-address scope is **LocalSubnet**. They do not enable access from arbitrary Internet addresses or automatically route discovery between subnets. Do not configure router port forwarding.
-
-Close the Administrator window. Run the server from a normal PowerShell using the Windows account with the MATLAB activation.
-
-## Start, verify and connect
-
-### 5. Start the PC server
-
-From the project folder:
+If MATLAB discovery needs help, append the path printed by `matlabroot`:
 
 ```powershell
-.venv/Scripts/python.exe scripts/start.py --local --backend matlab-engine
+& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend matlab-engine --matlab-root 'C:\Program Files\MATLAB\R2026b'
 ```
 
-For subsequent launches, you can double-click **Start THE VAULT.cmd**. Keep its terminal open. It starts a private MATLAB session and the API/vision services. Expect startup output including:
+That example path must be replaced if your installation differs. Keep the terminal open. Explicit `matlab-engine` mode stops if MATLAB fails; it never quietly substitutes Python.
 
-```text
-THE VAULT scoring: matlab-engine
-THE VAULT is running. Keep this terminal open...
-Phone discovery ready: <your computer> at <local address>:8443
-```
+On the phone, join the same LAN, open the matching app, and select the PC under Settings if it is not selected automatically. Create your vault, allow the camera, and follow the five prompts once. Tap **Open vault**, complete the liveness prompt, and repeat the expressions.
 
-The discovery line confirms advertisement, not complete dependency health. In a second normal PowerShell in the same folder, verify readiness:
+**Every later run needs only the start command.** Stop with Ctrl+C. If `.venv\Scripts\python.exe` is missing, run setup from the correct extracted folder first; merely changing slash direction does not install Python.
+
+## Upgrade without losing pairing or accounts
+
+Stop the old server with Ctrl+C. Keep its folder as a backup. Do not delete `.env`, `infra/certs`, `.local/vault.db` or `.local/server-id`; together they preserve encryption, account credentials and the PC identity trusted by the app.
+
+For a Git checkout with no local source edits, update the checkout and run `scripts/setup.ps1` again. For an extracted ZIP, extract the new version into a **fresh folder**, then run this **before setup**, from that new folder:
 
 ```powershell
-curl.exe --cacert infra/certs/server.pem https://localhost:8443/api/v1/health
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\migrate-local-data.ps1 -From 'D:\YOUR-OLD-SERVER\the-vault'
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1
+& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend matlab-engine
 ```
 
-Check for `ready: true` and, under `services.scoring`, `engine: "matlab-engine"` and `matlab: true`. The release and `license_source: "current-user"` are also reported. If MATLAB is detected but activation or a toolbox operation fails, the launcher exits with an error; it does not quietly substitute Python.
+The migration copies local data without changing the old installation and refuses to overwrite an initialized destination. It supports local SQLite installations; Docker volume migration is separate. Use the actual old folder path. The older three-file `update-capture-server.ps1` patch does **not** upgrade to 0.2.0.
 
-### 6. Install the APK and pair the phone
+Install the new signed THE VAULT Face APK alongside the old app, pair your PC, and create a fresh profile with an unused pseudonym. Because the old key is lost, 0.2.0 cannot update the old Android package or read its saved credentials. Existing server accounts remain available to their original credentials; the server migration never deletes them. Historical body/hand templates remain encrypted and unused until account deletion; they can never unlock the new workflow.
 
-1. On the phone, open the APK download. If Android asks, allow that browser/file manager to install this app.
-2. Connect the phone to the same local Wi-Fi as the PC. Avoid guest networks with client isolation.
-3. Open THE VAULT. Allow several seconds for discovery. A single available server is selected automatically.
-4. If several servers exist, or the server was still starting, open **Settings → Find my computer** and select yours. The computer name comes from its hostname.
-5. Start with the [hand-only test](TESTING.md#2-first-unlock-hand-only), then add face and body.
+## Run the exact models directly from MATLAB
 
-No IP typing, licence copying, or APK rebuilding is required for the normal discovery flow. The app remembers the computer and its certificate, and can rediscover a changed LAN address. Discovery is implemented for native Android; a browser preview does not perform this Android discovery flow.
+Complete setup once. Open [matlab-engine/THE_VAULT_FACE_DEMO.m](matlab-engine/THE_VAULT_FACE_DEMO.m), copy its entire contents into MATLAB's Command Window, or click Run. Select the project folder when prompted.
 
-### Stop or restart
+The script configures the project's Python 3.11 environment, opens the PC webcam, guides one enrollment, then guides one verification. Press Q or Esc in the camera window to cancel. A busy/missing webcam produces a clear error; the camera is released on exit. To choose another webcam, change `vaultCameraIndex` from 0 to 1.
 
-Press **Ctrl+C** in the launcher terminal to stop the local services and release THE VAULT's private MATLAB session. Use the same start command next time. Do not start two launchers on the same ports. In Docker mode, Ctrl+C stops host scoring/discovery; stop the containers separately with `docker compose stop`.
+**Exact model means the same pinned weights, alignment, JPEG preprocessing and inference functions.** Both the server and MATLAB demo import `vault_core.face_runtime`: YuNet detects/aligns the face, SFace produces a normalized 128-value identity embedding, and MediaPipe provides 52 facial blendshape values. MATLAB's preparation and matching run natively in `matlab-engine/src`, including identity cosine gates and expression DTW. This is intentionally a shared Python inference bridge, not a separately converted or approximated MATLAB neural network. The demo does not call the running gateway or need a phone.
 
-## Configuration you may need
+The template stays in memory during that demonstration. It does not save photos, video or a reusable biometric file. If MATLAB already loaded another Python environment, restart MATLAB and run the script first. Python 3.11 support is listed in [MathWorks' compatibility table](https://www.mathworks.com/support/requirements/python-compatibility.html).
 
-| Need | Command or action |
+## Models and decision rule
+
+| Stage | Fixed asset / operation |
 | --- | --- |
-| See the selected MATLAB installation without starting services | `.venv/Scripts/python.exe scripts/start.py --check` — `license_checked: false` is expected for this read-only check |
-| Specify a custom MATLAB folder | Add `--matlab-root "D:/MATLAB/R2026b"` to your normal start command; use your own `matlabroot` path |
-| Allow a slower MATLAB startup | Add `--startup-timeout 300` |
-| Use a different local gateway port | Add `--port 8444` with `--local`; also configure a local-subnet firewall rule for that TCP port. Discovery advertises the selected port. The supplied firewall helper remains fixed to 8443. |
-| Deliberately try Python scoring | `.venv/Scripts/python.exe scripts/start.py --local --backend python-reference`; health will say `matlab: false` |
-| Let the launcher choose a backend | Use `--backend auto`; it chooses Python only if no complete MATLAB installation is found. |
-| Change selected layers/order | Use the app's ritual screen, enroll the selected layers and save the sequence |
-| See landmarks, timing and previous scores | Long-press the logo, or enable Demonstration mode in Settings |
+| Face detection and alignment | OpenCV YuNet 2023mar, exactly one detected face; SFace `alignCrop` |
+| Person identity | OpenCV SFace 2021dec, L2-normalized 128-value embeddings |
+| Expressions | MediaPipe Face Landmarker float16 version 1, 52 blendshapes |
+| Sequence quality | Sustained neutral, smile, neutral, mouth-open, neutral in that order |
+| Temporal match | 12 selected expression channels; 96-point resampling, quadratic smoothing, 64-point DTW with 10% band |
+| Acceptance | Identity centroid similarity ≥ 0.45; every retained frame similarity ≥ 0.363; expression distance ≤ 0.12; combined score ≥ configured minimum (default 0.8) |
 
-MATLAB discovery checks an explicit path/`MATLAB_ROOT`, `PATH`, the Windows registry, and standard Windows/macOS/Linux installation folders. Multiple standard installations are considered newest first. The launcher uses the Engine API supplied with the selected installation, not an arbitrary latest PyPI version. Python architecture and release compatibility still matter: see [MathWorks Engine setup](https://www.mathworks.com/help/matlab/matlab_external/install-the-matlab-engine-for-python.html) and its [Python compatibility table](https://www.mathworks.com/support/requirements/python-compatibility.html).
+Enrollment additionally requires pairwise identity similarity ≥ 0.45 across all retained frames, preventing an enrollment assembled from two different people. Captures require at least 20 finite samples spanning 5–8 seconds, no gap above 0.8 seconds, and one consistent model version. See [face.py](vault_core/face.py) for the exact contract.
 
-## What stays private on the PC
+The fixed thresholds are demonstration defaults, **not measured false-accept or false-reject rates**. One recording cannot estimate between-session variation. A minimum score above 0.8 makes acceptance stricter. Dependencies are pinned; model SHA-256 values are fixed in [face_models.py](vault_core/face_models.py), checked during download and before inference. Model sources and notices are in [model documentation](vision-py/models/README.md).
 
-| File or folder | Purpose | Keep when upgrading/moving the existing server? |
-| --- | --- | --- |
-| `.env` | JWT signing, template encryption, admin and optional database/storage credentials | Yes; losing `TEMPLATE_KEY` makes stored templates unreadable |
-| `.local/server-id` | Stable identity remembered by the Android app | Yes |
-| `infra/certs/server.pem` and `server-key.pem` | Gateway certificate and private key | Yes; replacing the certificate changes the app's pin |
-| `.local/vault.db` and related local data | Local accounts, encrypted templates and logs | Yes, if retaining accounts; stop services before backup |
-| `.local/scoring-certs/` | Separate certificate for host scoring | Keep with the private server backup |
-| Docker named volumes | PostgreSQL and MinIO data in Docker mode | Back up separately if using that mode |
+## Data, services and configuration
 
-These are private operational files; do not upload them with the public source. Make any backup private, with the server stopped. Do not regenerate credentials or certificates merely to fix discovery. Deleting app storage does not delete the server's account or biometric templates.
+Camera frames are sent over pinned TLS to the selected PC and discarded after inference. The server keeps derived features briefly for the capture; saved templates are AES-GCM encrypted with the local `.env` key. Raw camera frames are not written to files. Debug logs must not contain images, embeddings or credentials.
 
-The first pairing trusts the server advertised on the LAN. Pair on a network you trust. Afterward, the app pins the server's SHA-256 certificate fingerprint for HTTPS and WebSockets. A different pin is refused. Default gateway certificates last one year; certificate rotation requires planning for re-pairing because the existing pin will stop matching.
+Local mode uses SQLite and in-memory sessions. Gateway TCP 8443 is LAN-facing; vision gRPC 50051 and scoring HTTPS 9910 bind to loopback. Discovery advertises the PC identity and certificate fingerprint through `_thevault._tcp.local.`. After first pairing, a changed certificate is rejected; moving the PC to another reachable subnet preserves its identity. The first pairing assumes a trusted local network.
 
-Before moving to a different server, use **Delete all my data** while the original server is reachable. Account recovery is not implemented. If you intentionally start over with a new identity, Android app-storage reset creates a fresh client setup and loses its management credential; it is not a backup or recovery mechanism.
+Three scored mismatches lock the account for five minutes. Poor-quality captures can be retried without counting as scored mismatches. Sessions expire after ten minutes; an unlock token expires after fifteen minutes. Delete account in Settings to remove its templates and attempts and invalidate its credentials. The reveal's partner counters are explicitly fictional satire.
 
-## Troubleshooting
+Keep `.env`, private certificates, `.local` and signing keys out of GitHub. Administrator APIs retain their existing `X-Admin-Key` protection. Optional Docker configuration and legacy offline body/hand mathematical fixtures remain in the source for historical reference; this version's public recognition workflow is face-only.
 
-| What you see | What to do |
-| --- | --- |
-| `uv` is not recognized | Reopen PowerShell after installation; check `uv --version`. |
-| Setup file not found | Extract the ZIP and enter the inner `the-vault` folder containing `README.md` and `scripts`. |
-| `No complete desktop MATLAB installation` | Open desktop MATLAB; use its `matlabroot` as `--matlab-root`. Runtime/Online alone will not satisfy this mode. |
-| MATLAB licence/toolbox preflight error | Open MATLAB as the same OS user; resolve activation and confirm both required toolboxes. Keep the specific terminal error for diagnosis. |
-| Engine API installation/import failure | Check Python 3.11/release/64-bit compatibility and installation-folder permissions using the MathWorks links above. |
-| Phone finds no computer | Check health first, keep the launcher open, join the same LAN, enable the two firewall rules and tap Find my computer. Guest isolation, VPN routing, multicast filtering or a second active interface may interfere. The current discovery implementation prefers the PC's default private IPv4 route. |
-| Computer found but still starting | Wait for `ready: true`, then retry discovery. |
-| Certificate/identity changed | Restore the original private server identity/certificate if this was accidental. Do not turn off TLS checks. Intentional replacement requires a fresh pairing/account plan. |
-| Port already in use | Stop the earlier THE VAULT launcher; do not start local and Docker gateways together on 8443. |
-| Camera unavailable/black | Grant camera permission after consent, close other camera apps and retry. Use a physical phone for the real gesture test. |
-| Tracking/quality error | Improve lighting, reduce occlusion, stay in frame and retry that take. For body, include hands and feet. |
-| Hand drawing does not start | Open hand first; pinch, release to draw, then pinch again before the timeout. |
-| Enrollment repetitions too different | Use a simpler motion and consistent tempo; record that layer again. |
-| Locked for five minutes | Three completed mismatches caused lockout; wait five minutes. Low-quality captures are retries, not matching failures. |
-| Android says app not installed | Check Android 10+ and the download hash. An older copy signed with another key must be uninstalled before this signed APK; that loses its device credential. |
-| Low disk/memory while building | Use the release APK. Flutter, Gradle, Android SDK and NDK are only needed by developers building the client. |
-
-## Optional: macOS and Linux server
-
-The host-discovery code supports standard locations on these platforms; licensed execution and phone connectivity have only been verified on Windows so far. Use a Python/MATLAB architecture combination supported by MathWorks.
-
-From the extracted project folder, with uv installed:
-
-```bash
-uv venv --python 3.11 .venv
-uv pip install --python .venv/bin/python -r requirements.txt -r vision-py/requirements.txt
-.venv/bin/python scripts/bootstrap.py --models
-.venv/bin/python scripts/start.py --local --backend matlab-engine
-```
-
-Allow incoming TCP 8443 and UDP 5353 from the intended local subnets using your OS firewall. `scripts/enable-lan.ps1` is Windows-only. The Android APK remains the phone client.
-
-## Optional: Docker infrastructure and MATLAB Runtime
-
-The local quick-start uses **SQLite + in-memory sessions + local media**. To use **PostgreSQL + Redis + MinIO**, install Docker with Linux containers, complete normal host setup, stop the local launcher and run:
+## Developers and verification
 
 ```powershell
-.venv/Scripts/python.exe scripts/start.py --backend matlab-engine
+& .\.venv\Scripts\python.exe -m pytest
+& .\.venv\Scripts\python.exe .\scripts\verify_vision.py
+& .\.venv\Scripts\python.exe .\scripts\verify_matlab.py --matlab-root 'YOUR-MATLAB-ROOT'
 ```
 
-MATLAB still runs on the PC under its existing activation. Docker reaches its authenticated HTTPS scorer at port 9910. That Docker-to-host bridge has not yet been verified end to end. Follow [MATLAB setup](docs/matlab.md) for network-licensed container MATLAB and compiled Runtime alternatives.
+`verify_vision.py` uses an official public test fixture, not your camera. `verify_matlab.py` runs native MATLAB unit tests and numerical/decision parity checks against Python; it writes a report only after success. The new MATLAB functions have **not yet been executed on this restored workspace**, because MATLAB is not installed on this PC. Earlier v0.1.x MATLAB reports are historical evidence, not validation of this version.
 
-Direct `docker compose up -d --build` uses the Python reference and does not perform host MATLAB detection or publish host mDNS discovery. The Runtime option needs a Linux Compiler SDK build; no compiled Runtime package is attached. The original PDF's Python fallback remains available.
+Flutter's pinned revision is recorded in `.github/workflows/android.yml`. From `mobile`, run `flutter pub get`, `flutter analyze`, `flutter test`, then `flutter build apk --release`. A release build without private signing configuration uses a development key and must not be presented as a published APK. The maintainer must privately back up `.local/android-signing` (or its private backup ZIP), including the keystore and password file. Never upload these to GitHub. The public release includes only the signed APK, not the private signing material.
 
-## Optional: administration and building the app
-
-Admin routes use the local `ADMIN_KEY` in `X-Admin-Key`. They support the acceptance score floor (0.80–0.99), PNG meme replacement, attempt-log reading and purging. There is no admin GUI or configurable fusion-weight editor. Use [the API protocol](docs/protocol.md); do not put the admin key in the phone app or public reports.
-
-To build Android yourself: Flutter **3.50.0 / Dart 3.14**, tested revision `ab2912035e160d9cad6306df307576da6128ebdb`, Android SDK 36, NDK 28.2.13676358, and a compatible JDK/Gradle toolchain are required. The reproducible runner configuration is [.github/workflows/android.yml](.github/workflows/android.yml).
-
-```powershell
-cd mobile
-flutter pub get
-flutter analyze
-flutter test
-flutter build apk --release
-```
-
-Output: `mobile/build/app/outputs/flutter-apk/app-release.apk`. A private `mobile/android/key.properties` configures release signing; without it, local builds use the Android development key. Published APKs were signed with the project's private release key. Never share that key or its properties. No fixed server address or bundled PC certificate is required.
-
-## Project structure and evidence
-
-| Path | Contents |
-| --- | --- |
-| `mobile/` | Flutter app, Android discovery bridge, camera encoding and tests |
-| `gateway/` | FastAPI, sessions, accounts, encrypted templates and media |
-| `vision-py/` | Real MediaPipe face/body/hand models and gRPC service |
-| `matlab-engine/` | MATLAB algorithms, Engine/Runtime wrapper and compiler tools |
-| `vault_core/` | Python reference signal processing and scoring |
-| `scripts/` | Setup, launcher, discovery, firewall, evaluation and validation |
-| `docs/` | Revised PDF, specification source, protocol and recorded evidence |
-| `tests/` | Automated Python correctness/integration tests |
-
-Recorded checks: **34 Python tests, five Flutter tests, three real MATLAB tests, nine synthetic MATLAB/Python score comparisons**, native client certificate pinning, same-PC discovery, and APK signature/alignment verification. Physical-phone discovery/capture, sustained FPS, volunteer FAR/EER and spoof resistance are not established by those checks.
-
-Read [TESTING.md](TESTING.md) for the practical test sequence, [validation.md](docs/validation.md) for evidence, and [acceptance.md](docs/acceptance.md) for the original study targets. The new PDF distinguishes implementation, verification and unfinished requirements. Its editable source and build command are in [docs/specification/README.md](docs/specification/README.md).
+Read [TESTING.md](TESTING.md) for the required real-person checks before using this as a live demonstration.

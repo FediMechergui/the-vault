@@ -46,7 +46,7 @@ app = FastAPI(title="THE VAULT scoring engine", lifespan=lifespan, dependencies=
 
 
 class Enrollment(BaseModel):
-    captures: list[dict] = Field(min_length=2, max_length=5)
+    captures: list[dict] = Field(min_length=1, max_length=1)
 
 
 class Comparison(BaseModel):
@@ -72,7 +72,7 @@ def execute(operation, layer, payload):
     except (ValueError, KeyError, IndexError) as exc:
         raise HTTPException(422, str(exc)) from None
     except Exception as exc:
-        if "vault:Quality" in str(exc) or "vault:Timing" in str(exc):
+        if any(code in str(exc) for code in ("vault:Quality", "vault:Timing", "vault:Template", "vault:Dimensions")):
             raise HTTPException(422, "Capture quality is insufficient; please retry") from None
         raise HTTPException(503, "Scoring engine failed") from None
 
@@ -84,10 +84,10 @@ def health():
 
 
 @app.post("/enroll/{layer}")
-def enroll(layer: Literal["face", "body", "hand"], body: Enrollment):
+def enroll(layer: Literal["face"], body: Enrollment):
     return execute("enroll", layer, body.model_dump())
 
 
 @app.post("/score/{layer}")
-def score(layer: Literal["face", "body", "hand"], body: Comparison):
+def score(layer: Literal["face"], body: Comparison):
     return execute("score", layer, body.model_dump())

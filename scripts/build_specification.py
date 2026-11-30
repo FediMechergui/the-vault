@@ -78,9 +78,10 @@ def box(text, style, background=PALE, title=None):
 
 class Architecture(Flowable):
     """Vector diagram of the verified local deployment (no raster assets needed)."""
-    def __init__(self):
+    def __init__(self, face_only=False):
         super().__init__()
         self.width, self.height = WIDTH, 280
+        self.face_only = face_only
 
     def draw(self):
         c = self.canv
@@ -116,7 +117,8 @@ class Architecture(Flowable):
         arrow(139, 202, 188, 202)
         c.setFont('Vault', 7.2)
         c.drawCentredString(163, 212, 'TLS')
-        node(188, 79, 146, 64, 'VISION / PYTHON', ['MediaPipe → repères', 'gRPC privé : 50051'])
+        node(188, 79, 146, 64, 'VISION / PYTHON',
+             ['YuNet / SFace / MediaPipe' if self.face_only else 'MediaPipe → repères', 'gRPC privé : 50051'])
         node(351, 79, 146, 64, 'SCORE / MATLAB', ['Engine + licence du PC', 'HTTPS privé : 9910'])
         arrow(261, 172, 261, 143)
         arrow(424, 172, 424, 143)
@@ -125,7 +127,7 @@ class Architecture(Flowable):
         arrow(69, 133, 69, 173)
         c.setFillColor(MUTED)
         c.setFont('VaultItalic', 8)
-        c.drawString(0, 14, 'Mode local vérifié')
+        c.drawString(0, 14, 'Déploiement local de référence' if self.face_only else 'Mode local vérifié')
 
 
 def flowables(block, spec, style):
@@ -149,7 +151,7 @@ def flowables(block, spec, style):
         ]))
         return [t, Spacer(1, 8)]
     if kind == 'architecture':
-        return [Architecture(), Spacer(1, 8)]
+        return [Architecture(spec.get('workflow') == 'face-person-expression-v2'), Spacer(1, 8)]
     if kind == 'toc':
         rows = []
         for i, page in enumerate(spec['pages'], start=2):
@@ -165,7 +167,7 @@ def flowables(block, spec, style):
             ('TOPPADDING', (0, 0), (-1, -1), 1.7), ('BOTTOMPADDING', (0, 0), (-1, -1), 1.7),
             ('LINEBELOW', (0, 0), (-1, -1), .25, LINE),
         ]))
-        return [paragraph('Sommaire interactif', style['h']), t]
+        return [paragraph('Sommaire interactif', style['h']), t, Spacer(1, 8)]
     if kind == 'table':
         rows = [[paragraph(cell, style['headcell']) for cell in block['headers']]]
         rows += [[paragraph(str(cell), style['cell']) for cell in row] for row in block['rows']]
@@ -211,17 +213,18 @@ def cover(c, spec, total):
     c.drawString(MARGIN, 473, f"Édition révisée {spec['revision']}")
     c.setFillColor(colors.white)
     c.setFont('Vault', 11)
-    for y, line in [(414, 'Visage. Mouvement du corps. Signature aérienne.'),
-                    (394, 'MediaPipe en temps réel et comparaison MATLAB.'),
-                    (374, 'Un coffre. Un mème. Une intention satirique.')]:
+    lines = spec.get('cover_lines', ['Visage. Mouvement du corps. Signature aérienne.',
+                    'MediaPipe en temps réel et comparaison MATLAB.',
+                    'Un coffre. Un mème. Une intention satirique.'])
+    for y, line in zip((414, 394, 374), lines):
         c.drawString(MARGIN, y, line)
     c.setFont('VaultBold', 9)
     c.setFillColor(LIME)
-    c.drawString(MARGIN, 317, 'LICENCE DU POSTE  /  DÉCOUVERTE LAN  /  APK PUBLIC')
+    c.drawString(MARGIN, 317, spec.get('cover_badge', 'LICENCE DU POSTE  /  DÉCOUVERTE LAN  /  APK PUBLIC'))
     c.setFillColor(INK)
     c.setFont('VaultBold', 12)
     c.drawString(MARGIN, 251, 'LE PLAN, L’IMPLÉMENTATION ET LES PREUVES')
-    text = ('Une révision complète du document initial : architecture actuelle, écarts '
+    text = spec.get('cover_summary', 'Une révision complète du document initial : architecture actuelle, écarts '
             'expliqués, installation, configuration, essais guidés et critères de recette. '
             'Les essais sur téléphone physique et les mesures biométriques restent à réaliser.')
     p = paragraph(text, styles()['body'])
@@ -245,13 +248,13 @@ def build(source: Path, output: Path):
     total = len(spec['pages']) + 1
     output.parent.mkdir(parents=True, exist_ok=True)
     c = canvas.Canvas(str(output), pagesize=A4, pageCompression=1, invariant=1)
-    c.setTitle(f"THE VAULT — Cahier des charges révisé {spec['revision']}")
+    c.setTitle(f"THE VAULT - Cahier des charges révisé {spec['revision']}")
     c.setAuthor('THE VAULT project')
     c.setSubject('Architecture, installation, configuration, validation et écarts au plan initial')
     c.setCreator('scripts/build_specification.py / ReportLab')
     c.setViewerPreference('DisplayDocTitle', 'true')
     c.bookmarkPage('cover')
-    c.addOutlineEntry('THE VAULT — Édition révisée', 'cover', level=0)
+    c.addOutlineEntry('THE VAULT - Édition révisée', 'cover', level=0)
     cover(c, spec, total)
     c.showPage()
     for number, page in enumerate(spec['pages'], start=2):
@@ -291,8 +294,8 @@ def build(source: Path, output: Path):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path,
-                        default=ROOT / 'docs/specification/specification-v1.3.json')
+                        default=ROOT / 'docs/specification/specification-v2.0.json')
     parser.add_argument('--output', type=Path,
-                        default=ROOT / 'docs/THE_VAULT_Cahier_des_charges_v1.3.pdf')
+                        default=ROOT / 'docs/THE_VAULT_Cahier_des_charges_v2.0.pdf')
     args = parser.parse_args()
     build(args.source, args.output)

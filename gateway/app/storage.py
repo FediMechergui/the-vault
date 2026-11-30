@@ -17,7 +17,7 @@ class User(Base):
     pseudo = Column(String(32), unique=True, nullable=False)
     created_at = Column(Float, default=time.time)
     consent_at = Column(Float, default=time.time)
-    sequence = Column(JSON, default=lambda: ["face", "body", "hand"])
+    sequence = Column(JSON, default=lambda: ["face"])
     randomized = Column(Integer, default=0)
     failures = Column(Integer, default=0)
     locked_until = Column(Float, default=0)

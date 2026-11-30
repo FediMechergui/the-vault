@@ -154,7 +154,7 @@ def test_live_host_tls_and_gateway_authentication(tmp_path, monkeypatch):
             client = ScoringClient(url, 'transport-test-token', str(cert))
             try:
                 assert (await client.health())['engine'] == 'python-reference'
-                enrolled = await client.call('enroll', 'face', captures=[capture('face', i) for i in range(2)])
+                enrolled = await client.call('enroll', 'face', captures=[capture('face')])
                 result = await client.call('score', 'face', capture=capture('face', 0), template=enrolled['template'])
                 assert result['passed'] and result['engine'] == 'python-reference'
             finally:

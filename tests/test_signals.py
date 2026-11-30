@@ -47,11 +47,11 @@ def test_missing_tracking_and_stationary_capture_rejected():
     with pytest.raises(ValueError, match='Tracking'): prepare('hand', bad)
 
 
-def test_face_needs_expression_and_geometry():
+def test_face_needs_expression_and_identity():
     bad = capture('face'); bad['values'] = np.zeros((60, 52)).tolist()
     with pytest.raises(ValueError, match='expressions'): prepare('face', bad)
-    bad = capture('face'); bad['geometry'] = np.zeros((60, 2)).tolist()
-    with pytest.raises(ValueError, match='geometry'): prepare('face', bad)
+    bad = capture('face'); bad['identity'] = np.zeros((60, 2)).tolist()
+    with pytest.raises(ValueError, match='identity'): prepare('face', bad)
 
 
 def test_variable_enrollment_rejected():

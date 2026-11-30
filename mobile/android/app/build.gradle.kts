@@ -27,7 +27,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.thevault.the_vault"
+        applicationId = "dev.thevault.the_vault.face"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 29

@@ -105,7 +105,7 @@ def main(argv=None):
         print(json.dumps({'backend': backend, 'matlab_root': str(installation.root) if installation else None,
             'release': installation.release if installation else None, 'license_checked': False,
             'compiler_sdk_required': False,
-            'detail': 'License and toolboxes are checked when MATLAB starts.' if installation else
+            'detail': 'The local MATLAB licence and face scorer are checked at startup.' if installation else
                       'No complete desktop MATLAB installation detected; the Python reference is available.'}, indent=2))
         return 0
     if installation and os.getenv('VAULT_ENGINE_PREPARED') != str(installation.root):
@@ -146,6 +146,7 @@ def main(argv=None):
             os.environ['REDIS_URL'] = ''
             os.environ['S3_ENDPOINT'] = ''
             os.environ['VISION_ADDRESS'] = '127.0.0.1:50051'
+            os.environ['VISION_BIND'] = '127.0.0.1:50051'
             flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
             for command in ([sys.executable, '-m', 'src.server'],
                 [sys.executable, '-m', 'uvicorn', 'gateway.app.main:create_app', '--factory', '--host', '0.0.0.0',

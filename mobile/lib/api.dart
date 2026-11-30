@@ -149,6 +149,7 @@ class VaultApi {
             : detail is Map
             ? '${detail['message'] ?? 'Request failed'}${detail['retry_after'] != null ? '. Retry in ${detail['retry_after']} seconds.' : ''}'
             : 'Could not complete this request. Check your details.',
+        statusCode: response.statusCode,
       );
     }
     return body;
@@ -197,11 +198,13 @@ class VaultApi {
 
   Future<Map<String, dynamic>> start(String layer, bool enrollment) async {
     await ensureConnection();
-    return request(
+    final session = await request(
       'POST',
       enrollment ? '/api/v1/enroll/$layer/start' : '/api/v1/auth/start',
       data: {'user_id': profile!['id']},
     );
+    validateFaceChallenge(session['challenge']);
+    return session;
   }
 
   Future<WebSocketChannel> stream(String sessionId, String token) async {
@@ -230,9 +233,22 @@ class VaultApi {
   }
 }
 
+void validateFaceChallenge(dynamic challenge) {
+  if (challenge is! Map ||
+      challenge['workflow'] != 'face-person-expression-v2' ||
+      challenge['layer'] != 'face' ||
+      challenge['repetitions'] != 1 ||
+      challenge['duration_ms'] != 6500) {
+    throw VaultException(
+      'This app needs the face-and-expression server. Update the PC server to version 0.2.0 or later, then record your face again.',
+    );
+  }
+}
+
 class VaultException implements Exception {
   final String message;
-  VaultException(this.message);
+  final int? statusCode;
+  VaultException(this.message, {this.statusCode});
   @override
   String toString() => message;
 }

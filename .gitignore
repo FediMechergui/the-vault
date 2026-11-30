@@ -18,6 +18,8 @@ htmlcov/
 infra/certs/*
 !infra/certs/.gitkeep
 vision-py/models/*.task
+vision-py/models/*.onnx
+vision-py/models/*.download
 contracts/*_pb2*.py
 matlab-engine/build/*
 !matlab-engine/build/.gitkeep

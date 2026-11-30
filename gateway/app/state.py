@@ -112,9 +112,14 @@ def reset_capture(state):
 
 
 def capture_payload(frames):
+    if not frames:
+        raise ValueError("Keep your face visible throughout the recording, then retry")
     result = {"times": [f["timestamp_ms"] for f in frames], "values": [f["features"] for f in frames]}
-    if frames and "geometry" in frames[0]:
-        result["geometry"] = [f["geometry"] for f in frames]
+    if frames and "identity" in frames[0]:
+        result["identity"] = [f["identity"] for f in frames]
+        result["model"] = frames[0]["model"]
+        if any(f.get("model") != result["model"] for f in frames):
+            raise ValueError("Face model changed during capture; retry")
     return result
 
 

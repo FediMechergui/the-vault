@@ -1,4 +1,8 @@
 function result = score_layer(layer,capture,template,minimumScore)
+if string(layer)=="face"
+    result = score_face(capture,template,minimumScore);
+    return
+end
 assert(string(template.layer)==string(layer) && template.version==1,'vault:Template','Incompatible template');
 candidate=prepare_capture(layer,capture);
 distances=zeros(numel(template.samples),1);

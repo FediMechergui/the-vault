@@ -9,9 +9,7 @@ switch string(layer)
         shape = sqrt(mean(sum((aligned-bb).^2,2)));
         d = 0.4*shape + 0.6*temporal;
     case "face"
-        aa=a.geometry(:); bb=b.geometry(:);
-        geometry=max(0,min(2,1-dot(aa,bb)/max(norm(aa)*norm(bb),1e-9)));
-        d = 0.45*min(geometry*10,1) + 0.55*temporal;
+        error('vault:Layer','Use score_face to require both identity and expressions');
     otherwise
         d = temporal;
 end

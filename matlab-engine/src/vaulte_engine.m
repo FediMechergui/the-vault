@@ -1,16 +1,14 @@
 function output = vaulte_engine(requestJson)
 % Stable JSON boundary for Python Engine and Compiler SDK / MATLAB Runtime.
 r = jsondecode(requestJson);
+if string(r.operation)=="enroll" || string(r.operation)=="score"
+    assert(string(r.layer)=="face",'vault:Layer','Only face and expression recognition is supported');
+end
 switch string(r.operation)
     case "enroll"
         result = struct('template', enroll_template(r.layer, r.captures));
     case "score"
-        switch string(r.layer)
-            case "face", result = score_face(r.capture, r.template, r.minimum_score);
-            case "body", result = score_body(r.capture, r.template, r.minimum_score);
-            case "hand", result = score_hand(r.capture, r.template, r.minimum_score);
-            otherwise, error('vault:Layer', 'Unknown layer');
-        end
+        result = score_face(r.capture, r.template, r.minimum_score);
     case "fuse"
         result = fuse_scores(r.results);
     otherwise

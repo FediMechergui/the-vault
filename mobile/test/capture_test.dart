@@ -137,10 +137,25 @@ class TestSink implements WebSocketSink {
 
 class CaptureApi extends VaultApi {
   final TestSocket socket;
+  final List<String> requests = [];
+  VaultException? failure;
   CaptureApi(this.socket);
   @override
   Future<WebSocketChannel> stream(String sessionId, String token) async =>
       socket;
+
+  @override
+  Future<Map<String, dynamic>> request(
+    String method,
+    String path, {
+    Map<String, dynamic>? data,
+    bool vault = false,
+    String? sessionToken,
+  }) async {
+    requests.add('$method $path');
+    if (failure != null) throw failure!;
+    return {'enrolled': 'face', 'engine': 'test'};
+  }
 }
 
 void main() {
@@ -148,10 +163,12 @@ void main() {
   late TestSocket socket;
   late List<dynamic> sent;
   late CameraPlatform previous;
+  late CaptureApi api;
   setUp(() {
     previous = CameraPlatform.instance;
     CameraPlatform.instance = camera = TestCamera();
     socket = TestSocket();
+    api = CaptureApi(socket);
     sent = [];
     socket.outgoing.stream.listen(sent.add);
   });
@@ -164,21 +181,31 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
-        home: CaptureScreen(
-          api: CaptureApi(socket),
-          enrollment: true,
-          session: {
-            'session_id': 'test',
-            'session_token': 'test',
-            'challenge': {
-              'layer': 'hand',
-              'duration_ms': 8000,
-              'liveness': null,
-              'repetitions': 5,
+        navigatorKey: navigator,
+        home: const Scaffold(body: Text('Vault home')),
+      ),
+    );
+    unawaited(
+      navigator.currentState!.push<bool>(
+        MaterialPageRoute<bool>(
+          builder: (_) => CaptureScreen(
+            api: api,
+            enrollment: true,
+            session: {
+              'session_id': 'test',
+              'session_token': 'test',
+              'challenge': {
+                'workflow': 'face-person-expression-v2',
+                'layer': 'face',
+                'duration_ms': 6500,
+                'liveness': null,
+                'repetitions': 1,
+              },
             },
-          },
+          ),
         ),
       ),
     );
@@ -225,11 +252,11 @@ void main() {
     await sendFrame(tester);
     await tester.pump(const Duration(seconds: 5));
     expect(camera.disposed, isFalse);
-    expect(find.textContaining('Waiting for gesture tracking'), findsOneWidget);
+    expect(find.textContaining('Waiting for face tracking'), findsOneWidget);
     tracking();
     await tester.pump();
-    expect(find.textContaining('Waiting for gesture tracking'), findsNothing);
-    expect(find.text('Start take 1'), findsOneWidget);
+    expect(find.textContaining('Waiting for face tracking'), findsNothing);
+    expect(find.text('Record my face'), findsOneWidget);
     // A recovered response must cancel the old deadline.
     await tester.pump(const Duration(seconds: 10));
     expect(camera.disposed, isFalse);
@@ -245,9 +272,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
     expect(
-      find.textContaining(
-        'did not reply to gesture tracking within 12 seconds',
-      ),
+      find.textContaining('did not reply to face tracking within 12 seconds'),
       findsOneWidget,
     );
     expect(camera.disposed, isTrue);
@@ -278,14 +303,103 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets(
+    'one completed recording commits both face checks and closes the camera',
+    (tester) async {
+      await open(tester);
+      socket.reply({
+        'type': 'captured',
+        'completed': 1,
+        'ready_to_commit': true,
+      });
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      expect(api.requests, ['POST /api/v1/enroll/face/commit']);
+      expect(camera.disposed, isTrue);
+      expect(socket.output.closed, isTrue);
+      expect(find.text('Start take 2'), findsNothing);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Vault home'),
+        findsOneWidget,
+        reason: tester
+            .widgetList<Text>(find.byType(Text))
+            .map((text) => text.data)
+            .join('\n'),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'a commit quality rejection lets the user record a fresh face take',
+    (tester) async {
+      await open(tester);
+      tracking();
+      api.failure = VaultException(
+        'Keep the same person in frame.',
+        statusCode: 422,
+      );
+      socket.reply({
+        'type': 'captured',
+        'completed': 1,
+        'ready_to_commit': true,
+      });
+      await tester.pump();
+      expect(find.text('Keep the same person in frame.'), findsOneWidget);
+      expect(find.text('Retry scoring'), findsNothing);
+      final record = find.widgetWithText(FilledButton, 'Record my face');
+      expect(tester.widget<FilledButton>(record).onPressed, isNotNull);
+      await tester.ensureVisible(record);
+      await tester.tap(record);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(
+        sent.whereType<String>().map((raw) => jsonDecode(raw)['type']),
+        contains('begin'),
+      );
+      expect(camera.disposed, isFalse);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('a scoring outage keeps the captured take available for retry', (
+    tester,
+  ) async {
+    await open(tester);
+    tracking();
+    api.failure = VaultException(
+      'Scoring engine unavailable.',
+      statusCode: 503,
+    );
+    socket.reply({'type': 'captured', 'completed': 1, 'ready_to_commit': true});
+    await tester.pump();
+    expect(find.text('Retry scoring'), findsOneWidget);
+    final record = find.widgetWithText(FilledButton, 'Record my face');
+    expect(tester.widget<FilledButton>(record).onPressed, isNull);
+    expect(camera.disposed, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('starting a take tolerates a delayed command reply', (
     tester,
   ) async {
     await open(tester);
     tracking();
     await tester.pump();
-    await tester.ensureVisible(find.text('Start take 1'));
-    await tester.tap(find.text('Start take 1'));
+    await tester.ensureVisible(find.text('Record my face'));
+    await tester.tap(find.text('Record my face'));
     for (var i = 0; i < 3; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
