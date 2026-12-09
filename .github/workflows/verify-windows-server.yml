@@ -1,0 +1,134 @@
+name: Verify Windows server archive
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Repository release tag containing the server ZIP
+        required: true
+      asset:
+        description: Exact Windows server ZIP filename
+        required: true
+      sha256:
+        description: Expected SHA-256 of the server ZIP
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Download and verify the release archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          ASSET: ${{ inputs.asset }}
+          SHA256: ${{ inputs.sha256 }}
+        run: |
+          if ($env:RELEASE_TAG -cnotmatch '^[a-zA-Z0-9][a-zA-Z0-9._-]*$' -or
+              $env:ASSET -cnotmatch '^[a-zA-Z0-9][a-zA-Z0-9._-]*\.zip$' -or
+              $env:SHA256 -notmatch '^[0-9a-f]{64}$') { throw 'Invalid release inputs' }
+          $archive = Join-Path $env:RUNNER_TEMP 'server.zip'
+          gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --pattern $env:ASSET --output $archive
+          if ($LASTEXITCODE -ne 0) { throw 'Release download failed' }
+          if ((Get-FileHash $archive).Hash -ne $env:SHA256) { throw 'Release ZIP checksum mismatch' }
+          $folder = New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'vault')
+          tar.exe -xf $archive -C $folder.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'Extraction failed' }
+          $launchers = @(Get-ChildItem $folder -Recurse -File -Filter 'Start THE VAULT.cmd')
+          if ($launchers.Count -ne 1) { throw 'Expected one server launcher' }
+          "VAULT_SERVER=$($launchers[0].DirectoryName)" >> $env:GITHUB_ENV
+
+      - name: Prepare the Windows test machine
+        run: |
+          Set-Location $env:VAULT_SERVER
+          $installer = Get-Item .\prerequisites\VC_redist.x64.exe
+          $signature = Get-AuthenticodeSignature $installer.FullName
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,') {
+            throw 'Invalid Microsoft Visual C++ redistributable signature'
+          }
+          if (-not (Test-Path "$env:SystemRoot\System32\msvcp140.dll")) {
+            $setup = Start-Process $installer.FullName -ArgumentList '/install /quiet /norestart' -Wait -PassThru
+            if ($setup.ExitCode -notin 0,3010) { throw "Visual C++ installation failed with $($setup.ExitCode)" }
+          }
+          # Server editions can omit the media APIs that standard Windows desktops include.
+          $feature = Get-WindowsFeature Server-Media-Foundation
+          if (-not $feature.Installed) {
+            $result = Install-WindowsFeature Server-Media-Foundation
+            if (-not $result.Success) { throw 'Windows Media Foundation unavailable' }
+          }
+          $fixture = Join-Path $env:RUNNER_TEMP 'portrait.jpg'
+          Invoke-WebRequest 'https://storage.googleapis.com/mediapipe-assets/portrait.jpg' -OutFile $fixture
+          if ((Get-FileHash $fixture).Hash -ne 'a6f11efaa834706db23f275b6115058fa87fc7f14362681e6abe14e82749de3e') {
+            throw 'Public MediaPipe test fixture changed'
+          }
+          .\runtime\python.exe -c "import platform,struct,sys,cv2,mediapipe; assert sys.platform=='win32' and struct.calcsize('P')==8; print(platform.python_version(), platform.machine(), cv2.__version__, mediapipe.__version__)"
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled Python or native vision libraries failed to load' }
+
+      - name: Start the packaged server and track a face over its TLS WebSocket
+        run: |
+          Set-Location $env:VAULT_SERVER
+          $server = Start-Process $env:ComSpec -ArgumentList '/d /c call "Start THE VAULT.cmd"' -WorkingDirectory $env:VAULT_SERVER -PassThru -NoNewWindow
+          try {
+            @'
+          import asyncio, io, json, os, secrets, ssl, struct, time
+          from pathlib import Path
+          import httpx
+          from PIL import Image
+          from websockets.asyncio.client import connect
+
+          async def run():
+              base = "https://127.0.0.1:8443"
+              ca = Path("infra/certs/server.pem")
+              for attempt in range(90):
+                  if ca.is_file():
+                      tls = ssl.create_default_context(cafile=str(ca))
+                      try:
+                          async with httpx.AsyncClient(base_url=base, verify=tls, trust_env=False, timeout=3) as client:
+                              health = await client.get("/api/v1/health")
+                              if health.is_success and health.json().get("ready"):
+                                  break
+                      except httpx.TransportError:
+                          pass
+                  await asyncio.sleep(1)
+              else:
+                  raise RuntimeError("The packaged launcher did not produce a ready HTTPS gateway")
+              assert health.json()["services"]["scoring"]["engine"] == "python-reference"
+              photo = Image.open(Path(os.environ["RUNNER_TEMP"]) / "portrait.jpg").convert("RGB")
+              photo.thumbnail((640, 640))
+              async with httpx.AsyncClient(base_url=base, verify=tls, trust_env=False) as client:
+                  created = await client.post("/api/v1/users", json={"pseudo":"test_" + secrets.token_hex(4), "consent":True})
+                  created.raise_for_status()
+                  profile = created.json()
+                  headers = {"Authorization":"Bearer " + profile["management_token"]}
+                  try:
+                      enrollment = await client.post("/api/v1/enroll/face/start", headers=headers, json={"user_id":profile["id"]})
+                      enrollment.raise_for_status()
+                      session = enrollment.json()
+                      async with connect("wss://127.0.0.1:8443/ws/stream/" + session["session_id"], ssl=tls) as ws:
+                          await ws.send(json.dumps({"token":session["session_token"]}))
+                          assert json.loads(await ws.recv())["type"] == "ready"
+                          for seq, img, expected in [(1, Image.new("RGB", photo.size, "#808080"), 0), (2, photo, 468)]:
+                              jpeg = io.BytesIO()
+                              img.save(jpeg, "JPEG", quality=70)
+                              await ws.send(struct.pack(">IQ", seq, time.time_ns() // 1_000_000) + jpeg.getvalue())
+                              frame = json.loads(await asyncio.wait_for(ws.recv(), 20))
+                              assert frame["type"] == "tracking", frame.get("message", frame["type"])
+                              assert frame["quality"] == (expected > 0), frame.get("message")
+                              assert len(frame["landmarks"]) == expected
+                              print(f"Frame {seq}: {expected} landmarks, quality={frame['quality']}")
+                              await asyncio.sleep(0.1)
+                  finally:
+                      (await client.delete("/api/v1/users/" + profile["id"], headers=headers)).raise_for_status()
+          asyncio.run(run())
+          '@ | .\runtime\python.exe -
+            if ($LASTEXITCODE -ne 0) { throw 'Native Windows tracking check failed' }
+          } finally {
+            if (-not $server.HasExited) { taskkill.exe /PID $server.Id /T /F }
+          }
