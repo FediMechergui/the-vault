@@ -1,0 +1,19 @@
+Windows x64 runtime components
+
+The runtime directory contains CPython 3.11.18, Astral python-build-standalone
+release 20261110, x86_64-pc-windows-msvc. Its license is runtime/LICENSE.txt.
+Additional bundled component notices are retained within the runtime.
+https://github.com/astral-sh/python-build-standalone/releases/tag/20261110
+
+The upstream archive cpython-3.11.18+20261110-x86_64-pc-windows-msvc-install_only_stripped.tar.gz
+has SHA-256 f31751f4a8483f5ac7cd77ad83f8dfb80d9f2a7245bff1585e27516c777fb46f.
+It was verified against the SHA256SUMS manifest for that release.
+
+VC_redist.x64.exe is the unmodified Microsoft Visual C++ 2015-2022
+Redistributable (x64), version 14.44.35211.0. Copyright (c) Microsoft
+Corporation. All rights reserved. The Microsoft installer presents the
+applicable Microsoft license terms. Its embedded signer is Microsoft
+Corporation. Its SHA-256 is
+cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b.
+https://aka.ms/vs/17/release/vc_redist.x64.exe
+https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist

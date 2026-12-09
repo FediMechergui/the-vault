@@ -1,120 +1,67 @@
 # THE VAULT
 
-Your face **and** your recorded expressions unlock the vault. Version 0.2.0 replaces the former face/body/hand ritual with **one guided face recording**. The vault still reveals the captioned meme: **MECHNI FEHEM HATA CHY**.
+Your face **and** your recorded expressions unlock the vault. You enroll with one guided 6.5-second recording. To open it, follow a random blink or head-turn prompt and repeat the expression sequence. A successful match reveals the captioned meme **MECHNI FEHEM HATA CHY**.
 
-## What changed
+## Download the 0.2.1 test release
 
-1. Create an account and consent to camera processing.
-2. Record once for 6.5 seconds: **relax → smile → relax → open your mouth → relax**.
-3. To open the vault, complete a short random blink/head-turn prompt, then repeat the recording.
-4. **Both the person and expression sequence must match.** A good expression match cannot compensate for a different person.
-
-Body gestures, air signatures, layer selection and randomized layer order are removed from the app and public service endpoints. Existing accounts and PC pairing are retained when their local data is preserved. Old recordings must be replaced once: they did not contain the new identity embeddings.
-
-This is a local biometric demonstration, not a certified anti-spoof lock. The expression and liveness checks do not prove resistance to photos, video replay or synthetic faces. Read [TESTING.md](TESTING.md) for the distinction between automated tests and a real phone trial.
-
-## Downloads and compatibility
-
-Source: [FediMechergui/the-vault](https://github.com/FediMechergui/the-vault). Download the matching files from the [v0.2.0 test release](https://github.com/FediMechergui/the-vault/releases/tag/v0.2.0): `the-vault-v0.2.0.apk` for Android and `the-vault-server-v0.2.0.zip` for the PC. **Version 0.2.0 requires the matching server and app**; v0.1.x APKs do not implement this workflow. The new app explicitly rejects an old server.
-
-**Install as THE VAULT Face.** The original signing key was lost, so this version uses a new private release key and Android ID `dev.thevault.the_vault.face`. It installs alongside the old THE VAULT app without removing that app or its data. Pair your PC and create a **new profile with an unused pseudonym** in THE VAULT Face; the old phone credentials cannot be imported automatically. Future updates to this new app must retain its new signing key.
-
-- [Revised French specification, revision 2.0](docs/THE_VAULT_Cahier_des_charges_v2.0.pdf)
-- [Paste-ready MATLAB demo](matlab-engine/THE_VAULT_FACE_DEMO.m)
-- [Simple testing and troubleshooting](TESTING.md)
-- [Original 18-page specification](The_Vaulte_Cahier_des_charges.pdf) (historical)
-
-## Requirements
-
-| Component | Requirement |
+| Device | Release asset |
 | --- | --- |
-| Phone | Android 10+, front camera, camera permission |
-| Computer | Windows instructions below. The Python reference scorer runs without MATLAB. |
-| MATLAB (optional) | For the MATLAB demo or Engine backend, an activated desktop release supporting Python 3.11 (R2023b or newer for the demo) |
-| MATLAB add-ons | **No additional toolbox or Compiler SDK is needed for the face-only scorer** |
-| Python | Separate Python 3.11 environment, created by setup |
-| Network | Phone and PC on a reachable LAN; TCP 8443 and multicast UDP 5353 |
-| Downloads | Internet for dependencies, three model weights and any MATLAB activation required |
+| Windows 10/11 x64 PC | [Download the complete Windows server ZIP](https://github.com/FediMechergui/the-vault/releases/download/v0.2.1/the-vault-server-v0.2.1-windows-x64.zip) |
+| Android 10+ phone with a front camera | [Download the side-by-side test APK](https://github.com/FediMechergui/the-vault/releases/download/v0.2.1/the-vault-face-test-v0.2.1.apk) |
 
-The computer uses its own MATLAB licence. No licence is copied or shared with the phone. MATLAB Online Basic is not a desktop Engine installation. Docker, Flutter and Android Studio are unnecessary to run a released APK with the local server.
+Use both assets from the [v0.2.1 pre-release](https://github.com/FediMechergui/the-vault/releases/tag/v0.2.1). The Windows ZIP includes Python 3.11 x64, the Python packages and all three checksum-verified face models. The launcher runs the Python reference scorer locally, so you can test without installing MATLAB, Python or uv.
 
-## Try it without MATLAB installed
+### Start the Windows server
 
-The full face identity/expression AI runs on the PC using the same model weights in either mode. Once setup is complete, double-click `Start THE VAULT.cmd`. It selects the Python scorer when MATLAB is absent. To select Python explicitly:
-
-```powershell
-& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend python-reference
-```
-
-This mode has been tested here. It does not claim to execute MATLAB. Once desktop MATLAB is installed and activated, use `--backend matlab-engine` instead. The MATLAB source and paste-ready demo remain included; native MATLAB validation is still pending.
-
-## Windows: first installation
-
-Extract the complete source ZIP, open its `the-vault` folder in PowerShell, and check:
-
-```powershell
-Get-Item .\README.md, .\scripts\setup.ps1
-```
-
-Install uv if `uv --version` does not work, then reopen PowerShell:
-
-```powershell
-winget install --id astral-sh.uv --exact
-```
-
-Install the server dependencies and the checksum-verified face models:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1
-```
-
-If you choose the MATLAB scorer, open desktop MATLAB, finish activation, and run `matlabroot` to find its installation folder. The server starts its own private Engine session.
-
-From an **Administrator PowerShell**, in the project folder, allow the local network once:
+1. Extract the **entire ZIP** into a new writable folder. Open the extracted folder containing `Start THE VAULT.cmd`.
+2. If you want to carry over an existing local server's PC identity and accounts, **migrate before the first launch** using the instructions below. For a fresh test, continue to step 3.
+3. Double-click **Start THE VAULT.cmd**. If prompted, complete the bundled Microsoft Visual C++ x64 prerequisite installer. Keep the terminal open while using the app. The terminal identifies the scorer as `python-reference`.
+4. Join the phone and PC to the same reachable local network. If Windows Firewall blocks discovery or connection, open Administrator PowerShell in the extracted folder and run the following once.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\enable-lan.ps1
 ```
 
-The rule applies to directly connected local subnets on all network profiles. It does not open the app to the entire Internet or provide automatic discovery across routed VLANs.
+The firewall rules allow directly connected local subnets on TCP 8443 and UDP 5353. Windows N editions may need the Windows Media Feature Pack. Use Ctrl+C in the server terminal to stop the server. Start it again from the same folder to reuse its data.
 
-Return to a normal PowerShell in the project folder and start:
+### Record and verify on Android
+
+Install the test APK alongside your existing Vault app. The test app has its own Android package and storage. Open **THE VAULT Face Test 0.2.1** (`dev.thevault.the_vault.face.cloudtest`), select your PC in **Settings**, and create a **fresh test profile with an unused pseudonym**, including when you migrated the server. Your original app retains its own credentials.
+
+Allow camera access. Keep one face visible and follow **relax → smile with your mouth mostly closed → relax → open your mouth → relax**. Hold each pose until the prompt changes. Tap **Open my vault**, follow the liveness prompt, then repeat the sequence. If the preview works but recording stays disabled, turn on **Settings → Demonstration mode**. Look for **468 landmarks** and “Face and expressions tracked.” See the [device test and troubleshooting guide](TESTING.md).
+
+### Optional migration before first launch
+
+Stop the old local server cleanly with Ctrl+C and keep its folder as a backup. In PowerShell in the **newly extracted** folder, run the command below. Replace the example path with the old folder that contains `scripts\start.py`.
 
 ```powershell
-& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend auto
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\migrate-local-data.ps1 -From 'D:\YOUR-OLD-SERVER\the-vault'
 ```
 
-If MATLAB discovery needs help, append the path printed by `matlabroot`:
+After migration, double-click **Start THE VAULT.cmd** in the new folder. Migration copies the local SQLite database, encryption settings, TLS certificates, server ID and any custom meme. It refuses to overwrite an initialized destination. If you already started the new server, stop it and extract another fresh copy for migration. Keep only one server running during the phone test. Accounts with recordings from the former face/body/hand workflow need a new face-and-expression recording. Docker volumes require a separate migration.
+
+## Source setup and optional MATLAB backend
+
+Use these steps for a **source checkout or GitHub source-code ZIP**. The prepackaged Windows server above is ready to launch. In PowerShell, open the source folder containing `scripts\setup.ps1`. If you need uv, install it with `winget install --id astral-sh.uv --exact` and reopen PowerShell. Setup creates a Python 3.11 environment, installs dependencies and downloads checksum-verified model weights.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1
+& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend python-reference
+```
+
+For the MATLAB Engine backend, use an activated desktop MATLAB version compatible with Python 3.11. The face scorer needs no additional toolbox or Compiler SDK. Run `matlabroot` in MATLAB, then supply the installation directory if discovery needs help.
 
 ```powershell
 & .\.venv\Scripts\python.exe .\scripts\start.py --local --backend matlab-engine --matlab-root 'C:\Program Files\MATLAB\R2026b'
 ```
 
-That example path must be replaced if your installation differs. Keep the terminal open. Explicit `matlab-engine` mode stops if MATLAB fails; it never quietly substitutes Python.
+The source command `scripts/start.py` also supports `--backend auto`. Explicit `matlab-engine` mode reports a startup failure if MATLAB is unavailable. MATLAB Online Basic does not provide a desktop Engine installation. Firewall and phone pairing steps are the same as for the Windows bundle.
 
-On the phone, join the same LAN, open the matching app, and select the PC under Settings if it is not selected automatically. Create your vault, allow the camera, and follow the five prompts once. Tap **Open vault**, complete the liveness prompt, and repeat the expressions.
-
-**Every later run needs only the start command.** Stop with Ctrl+C. If `.venv\Scripts\python.exe` is missing, run setup from the correct extracted folder first; merely changing slash direction does not install Python.
-
-## Upgrade without losing pairing or accounts
-
-Stop the old server with Ctrl+C. Keep its folder as a backup. Do not delete `.env`, `infra/certs`, `.local/vault.db` or `.local/server-id`; together they preserve encryption, account credentials and the PC identity trusted by the app.
-
-For a Git checkout with no local source edits, update the checkout and run `scripts/setup.ps1` again. For an extracted ZIP, extract the new version into a **fresh folder**, then run this **before setup**, from that new folder:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\migrate-local-data.ps1 -From 'D:\YOUR-OLD-SERVER\the-vault'
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1
-& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend auto
-```
-
-The migration copies local data without changing the old installation and refuses to overwrite an initialized destination. It supports local SQLite installations; Docker volume migration is separate. Use the actual old folder path. The older three-file `update-capture-server.ps1` patch does **not** upgrade to 0.2.0.
-
-Install the new signed THE VAULT Face APK alongside the old app, pair your PC, and create a fresh profile with an unused pseudonym. Because the old key is lost, 0.2.0 cannot update the old Android package or read its saved credentials. Existing server accounts remain available to their original credentials; the server migration never deletes them. Historical body/hand templates remain encrypted and unused until account deletion; they can never unlock the new workflow.
+Project references include the [French specification, revision 2.0](docs/THE_VAULT_Cahier_des_charges_v2.0.pdf), the [paste-ready MATLAB demo](matlab-engine/THE_VAULT_FACE_DEMO.m) and the [original specification](The_Vaulte_Cahier_des_charges.pdf).
 
 ## Run the exact models directly from MATLAB
 
-Complete setup once. Open [matlab-engine/THE_VAULT_FACE_DEMO.m](matlab-engine/THE_VAULT_FACE_DEMO.m), copy its entire contents into MATLAB's Command Window, or click Run. Select the project folder when prompted.
+Complete the source setup above. Open [matlab-engine/THE_VAULT_FACE_DEMO.m](matlab-engine/THE_VAULT_FACE_DEMO.m), copy its entire contents into MATLAB's Command Window, or click Run. Select the project folder when prompted.
 
 The script configures the project's Python 3.11 environment, opens the PC webcam, guides one enrollment, then guides one verification. Press Q or Esc in the camera window to cancel. A busy/missing webcam produces a clear error; the camera is released on exit. To choose another webcam, change `vaultCameraIndex` from 0 to 1.
 

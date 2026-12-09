@@ -11,7 +11,11 @@ plugins {
 
 val signingProperties = Properties()
 val mockitoAgent by configurations.creating
-val signingPropertiesFile = rootProject.file("key.properties")
+val testSigningPath = providers.gradleProperty("vaultTestSigningProperties").orNull
+val signingPropertiesFile = rootProject.file(testSigningPath ?: "key.properties")
+require(testSigningPath == null || signingPropertiesFile.isFile) {
+    "vaultTestSigningProperties must point to the private test signing properties file."
+}
 if (signingPropertiesFile.exists()) {
     signingPropertiesFile.inputStream().use { signingProperties.load(it) }
 }
@@ -27,7 +31,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.thevault.the_vault.face"
+        val productionId = "dev.thevault.the_vault.face"
+        applicationId = if (testSigningPath == null) productionId else "$productionId.cloudtest"
+        manifestPlaceholders["vaultAppLabel"] =
+            if (testSigningPath == null) "THE VAULT Face" else "THE VAULT Face Test ${flutter.versionName}"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 29

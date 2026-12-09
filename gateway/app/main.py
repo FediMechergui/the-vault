@@ -97,7 +97,7 @@ def create_app(config=None, vision=None, scorer=None):
             await scorer.close()
             database.engine.dispose()
 
-    app = FastAPI(title="THE VAULT", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="THE VAULT", version="0.2.1", lifespan=lifespan)
     app.add_middleware(CORSMiddleware,
         allow_origins=os.getenv("ALLOWED_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080").split(","),
         allow_methods=["GET", "POST", "PUT", "DELETE"],

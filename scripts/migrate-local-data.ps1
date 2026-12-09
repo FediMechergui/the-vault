@@ -36,4 +36,8 @@ foreach ($vaultPath in $vaultPaths) {
     }
 }
 Write-Host 'Local account, encrypted templates and PC identity copied. The old folder is unchanged.'
-Write-Host 'Now run scripts/setup.ps1. The app will request one new face and expression recording.'
+if (Test-Path -LiteralPath (Join-Path $vaultDestination 'runtime\python.exe')) {
+    Write-Host 'Now double-click Start THE VAULT.cmd in the new folder.'
+} else {
+    Write-Host 'Now run scripts/setup.ps1 in the new folder, then start the server.'
+}

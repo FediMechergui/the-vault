@@ -2,6 +2,15 @@ param([switch]$SkipInstall)
 $ErrorActionPreference = 'Stop'
 $vaultRoot = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $vaultRoot
+if (Test-Path -LiteralPath 'runtime\python.exe') {
+    $env:PYTHONHOME = $null
+    $env:PYTHONPATH = $null
+    $env:PYTHONNOUSERSITE = '1'
+    & .\runtime\python.exe scripts/bootstrap.py --models
+    if ($LASTEXITCODE -ne 0) { throw 'Server preparation failed.' }
+    Write-Host 'Setup complete. Double-click Start THE VAULT.cmd.'
+    return
+}
 if (-not $SkipInstall) {
     if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
         throw 'Install uv first: winget install --id astral-sh.uv --exact. Then reopen PowerShell.'

@@ -1,0 +1,36 @@
+THE VAULT Face 0.2.1  |  Windows 10/11 x64 server
+
+1. Extract the entire ZIP to a short, writable folder, for example
+   C:\Users\YourName\Vault021. Keep the files together.
+
+   Upgrading an existing PC? Stop its old server with Ctrl+C. Before starting
+   or setting up the new one, open PowerShell in the freshly extracted folder
+   and run the following. Substitute your old installation path.
+
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\migrate-local-data.ps1 -From 'C:\path\to\old-server'
+
+   This copies the existing accounts, keys and PC pairing identity.
+
+2. Double-click Start THE VAULT.cmd. The ZIP includes the Python reference
+   scorer, Windows Python runtime, face models and dependencies. If the PC
+   needs the Microsoft Visual C++ x64 runtime, the launcher opens the bundled
+   Microsoft installer. Follow the prompts. Windows N editions also need
+   Microsoft's Media Feature Pack in Optional features.
+
+3. Keep the server window open. Leave the phone and PC on the same LAN.
+   Wait for "Phone discovery ready". In THE VAULT Face Test 0.2.1 on Android, select
+   this PC in Settings. If the PC firewall blocks access, open an
+   Administrator PowerShell in the extracted folder and run this once:
+
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\enable-lan.ps1
+
+4. Record the five prompts once. To open the vault, complete the blink or
+   head-turn prompt and repeat your recording. The terminal and the app
+   identify the scorer as python-reference.
+
+Stop the server with Ctrl+C. Start the same .cmd file for the next session.
+Preserve .env, .local and infra\certs if you move or upgrade the server.
+
+README.md and TESTING.md cover pairing, recording and troubleshooting.
+Dependency versions and sources are in prerequisites. Model sources and
+licenses are in vision-py\models.

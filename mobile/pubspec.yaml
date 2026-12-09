@@ -1,7 +1,7 @@
 name: the_vault
 description: "Maximum security. Minimum secret. Face identity and expression recognition."
 publish_to: none
-version: 0.2.0+4
+version: 0.2.1+5
 environment:
   sdk: ^3.14.0
 dependencies:
