@@ -29,8 +29,8 @@ Source: [FediMechergui/the-vault](https://github.com/FediMechergui/the-vault). D
 | Component | Requirement |
 | --- | --- |
 | Phone | Android 10+, front camera, camera permission |
-| Computer | Windows instructions below; desktop MATLAB activated for the same OS user |
-| MATLAB | R2023b or newer for the demo's Python 3.11 bridge; a release supporting Python 3.11 for Engine use |
+| Computer | Windows instructions below. The Python reference scorer runs without MATLAB. |
+| MATLAB (optional) | For the MATLAB demo or Engine backend, an activated desktop release supporting Python 3.11 (R2023b or newer for the demo) |
 | MATLAB add-ons | **No additional toolbox or Compiler SDK is needed for the face-only scorer** |
 | Python | Separate Python 3.11 environment, created by setup |
 | Network | Phone and PC on a reachable LAN; TCP 8443 and multicast UDP 5353 |
@@ -40,7 +40,7 @@ The computer uses its own MATLAB licence. No licence is copied or shared with th
 
 ## Try it without MATLAB installed
 
-The full face identity/expression AI runs on the PC using the same model weights in either mode. If MATLAB is not installed, complete setup below, then run the explicitly labelled Python reference scorer:
+The full face identity/expression AI runs on the PC using the same model weights in either mode. Once setup is complete, double-click `Start THE VAULT.cmd`. It selects the Python scorer when MATLAB is absent. To select Python explicitly:
 
 ```powershell
 & .\.venv\Scripts\python.exe .\scripts\start.py --local --backend python-reference
@@ -68,7 +68,7 @@ Install the server dependencies and the checksum-verified face models:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 ```
 
-Open desktop MATLAB normally, finish activation, and run `matlabroot` to find its installation folder. The server starts its own private Engine session; you do not have to leave the MATLAB desktop open.
+If you choose the MATLAB scorer, open desktop MATLAB, finish activation, and run `matlabroot` to find its installation folder. The server starts its own private Engine session.
 
 From an **Administrator PowerShell**, in the project folder, allow the local network once:
 
@@ -81,7 +81,7 @@ The rule applies to directly connected local subnets on all network profiles. It
 Return to a normal PowerShell in the project folder and start:
 
 ```powershell
-& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend matlab-engine
+& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend auto
 ```
 
 If MATLAB discovery needs help, append the path printed by `matlabroot`:
@@ -105,7 +105,7 @@ For a Git checkout with no local source edits, update the checkout and run `scri
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\migrate-local-data.ps1 -From 'D:\YOUR-OLD-SERVER\the-vault'
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1
-& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend matlab-engine
+& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend auto
 ```
 
 The migration copies local data without changing the old installation and refuses to overwrite an initialized destination. It supports local SQLite installations; Docker volume migration is separate. Use the actual old folder path. The older three-file `update-capture-server.ps1` patch does **not** upgrade to 0.2.0.

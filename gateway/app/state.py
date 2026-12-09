@@ -107,8 +107,18 @@ def new_state(user_id, kind, layers, ttl=600):
 
 
 def reset_capture(state):
-    state.update(frames=[], status="ready", capture_started=0, pinch_down=False,
-                 pinch_released=False, drawing=False, trace_done=False)
+    state.update(frames=[], frames_received=0, last_tracking_issue="", status="ready",
+                 capture_started=0, pinch_down=False, pinch_released=False,
+                 drawing=False, trace_done=False)
+
+
+def capture_feedback(state, reason):
+    tracked = len(state["frames"])
+    received = state.get("frames_received", tracked)
+    if received == 0:
+        return "No camera frames reached the recording. Wait for live face tracking, then try again."
+    detail = state.get("last_tracking_issue") if tracked == 0 else None
+    return f"Tracked {tracked} of {received} camera frames. {detail or reason}"
 
 
 def capture_payload(frames):

@@ -73,6 +73,29 @@ def test_timing_tolerates_a_short_drop_but_rejects_a_tracking_gap():
         prepare_face(reference)
 
 
+def test_phone_timestamps_keep_exact_hold_and_tracking_gap_limits():
+    # At this epoch, converting timestamps to seconds first rounds the 200 ms
+    # smile down and the 800 ms gap up.
+    epoch_ms = 1_796_820_000_000
+    offsets = np.r_[0, 100, 900:6500:100]
+    reference = capture('face', count=len(offsets))
+    reference['times'] = (epoch_ms + offsets).tolist()
+    values = np.zeros((len(offsets), 52))
+    values[(offsets >= 1400) & (offsets <= 1600), 44:46] = .75
+    values[(offsets >= 4000) & (offsets <= 5500), 25] = .75
+    reference['values'] = values.tolist()
+    assert prepare_face(reference)['duration'] == 6.4
+
+    short_hold = copy.deepcopy(reference)
+    short_hold['times'][reference['times'].index(epoch_ms + 1600)] -= 1
+    with pytest.raises(ValueError, match='Follow the expressions'):
+        prepare_face(short_hold)
+
+    reference['times'][1] -= 1
+    with pytest.raises(ValueError, match='Tracking lost'):
+        prepare_face(reference)
+
+
 def test_model_manifest_checks_content_not_just_filenames(tmp_path):
     from vault_core.face_models import MODELS, verified
     for name in MODELS:

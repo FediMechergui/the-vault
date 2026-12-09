@@ -26,7 +26,7 @@ from vault_core.scoring import REPETITIONS, prepare, fuse_scores
 from vault_core.face import compatible, FACE_VERSION, EXPRESSION_SEQUENCE
 from .config import Settings
 from .storage import Database, User, Template, Attempt, Setting, VaultItem
-from .state import SessionStore, new_state, reset_capture, capture_payload, observe_liveness
+from .state import SessionStore, new_state, reset_capture, capture_feedback, capture_payload, observe_liveness
 from .media import MediaStore
 from .errors import VisionFailure
 
@@ -377,8 +377,9 @@ def create_app(config=None, vision=None, scorer=None):
                                 await ws.send_json({"type": "captured", "completed": len(state["captures"]),
                                                     "required": needed, "ready_to_commit": state["status"] == "captured"})
                             except (ValueError, KeyError, IndexError) as exc:
+                                feedback = capture_feedback(state, str(exc))
                                 reset_capture(state)
-                                await ws.send_json({"type": "quality_error", "message": str(exc)})
+                                await ws.send_json({"type": "quality_error", "message": feedback})
                         await save_active_state(state)
                         continue
                     blob = message.get("bytes", b"")
@@ -393,20 +394,26 @@ def create_app(config=None, vision=None, scorer=None):
                         await ws.send_json({"type": "dropped", "frame_id": frame_id})
                         continue
                     state["last_frame"], state["last_timestamp"] = frame_id, timestamp
+                    if state["status"] == "capturing":
+                        state["frames_received"] = state.get("frames_received", len(state["frames"])) + 1
                     started = time.perf_counter()
+                    failure = None
                     try:
                         data = await vision.extract(sid, layer, blob[12:], timestamp)
                     except VisionFailure as exc:
                         logger.warning('Capture processing failed: layer=%s code=%s', layer, exc.code)
-                        await ws.send_json({"type": "error", "code": exc.code,
-                            "frame_id": frame_id, "retryable": exc.retryable, "message": str(exc)})
-                        continue
+                        failure = exc
                     except Exception as exc:
                         # Record the failure category, never images, landmarks or credentials.
                         logger.warning('Capture processing failed: layer=%s error=%s', layer, type(exc).__name__)
-                        await ws.send_json({"type": "error", "code": "vision_unavailable",
-                            "frame_id": frame_id, "retryable": True,
-                            "message": "Face tracking on the PC is unavailable. Check its terminal; retrying the next frame."})
+                        failure = VisionFailure("vision_unavailable",
+                            "Face tracking on the PC is unavailable. Check its terminal; retrying the next frame.")
+                    if failure is not None:
+                        if state["status"] == "capturing":
+                            state["last_tracking_issue"] = str(failure)
+                        await save_active_state(state)
+                        await ws.send_json({"type": "error", "code": failure.code,
+                            "frame_id": frame_id, "retryable": failure.retryable, "message": str(failure)})
                         continue
                     del blob
                     if data.get("quality", False):
@@ -436,6 +443,8 @@ def create_app(config=None, vision=None, scorer=None):
                                         sample["identity"] = data["identity"]
                                         sample["model"] = data["model"]
                                     state["frames"].append(sample)
+                    elif state["status"] == "capturing":
+                        state["last_tracking_issue"] = data.get("message", "")
                     # Landmarks are live output only. Frame bytes are never persisted.
                     await save_active_state(state)
                     await ws.send_json({"type": "tracking", "frame_id": frame_id,

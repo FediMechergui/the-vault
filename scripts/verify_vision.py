@@ -5,6 +5,7 @@ Raw fixture images stay in memory. The report contains counts/timing only.
 """
 from pathlib import Path
 from urllib.request import urlopen
+import argparse
 import json
 import os
 import sys
@@ -19,7 +20,7 @@ os.environ.setdefault('MPLCONFIGDIR', str(ROOT / '.local' / 'matplotlib'))
 from src.detector import TrackerPool
 
 
-def main():
+def main(output=ROOT / 'docs' / 'vision-smoke.json'):
     pool = TrackerPool(ROOT / 'vision-py/models')
     report = {}
     for layer, name, expected in [('face', 'portrait.jpg', 468)]:
@@ -40,15 +41,31 @@ def main():
         assert result['quality'], result['message']
         assert len(result['identity']) == 128
         assert abs(np.linalg.norm(result['identity']) - 1) < 1e-8
+        # Keep the lit face from the public fixture and darken its surroundings.
+        height, width = decoded.shape[:2]
+        xy = np.asarray(result['landmarks'])[:, :2] * [width, height]
+        margin = np.ptp(xy, axis=0) / 4
+        left, top = np.maximum(0, np.floor(xy.min(axis=0) - margin)).astype(int)
+        right, bottom = np.minimum([width, height], np.ceil(xy.max(axis=0) + margin)).astype(int)
+        dark = np.zeros_like(decoded)
+        dark[top:bottom, left:right] = decoded[top:bottom, left:right]
+        assert dark.mean() < 22, 'Fixture must exercise the original whole-frame lighting cutoff'
+        dark_jpeg = cv2.imencode('.jpg', dark, [cv2.IMWRITE_JPEG_QUALITY, 70])[1].tobytes()
+        dark_result = pool.extract('dark-background', layer, dark_jpeg, 67)
+        assert dark_result['quality'] and len(dark_result['landmarks']) == expected, dark_result.get('message')
+        pool.release('dark-background')
         report[layer] = {'fixture': name, 'landmark_count': len(result['landmarks']),
+                         'dark_background_landmark_count': len(dark_result['landmarks']),
                          'feature_count': len(result['features']), 'quality': result['quality'],
                          'gesture': result.get('gesture'), 'warm_inference_p50_ms': float(np.median(times[1:])),
                          'warm_inference_p95_ms': float(np.percentile(times[1:], 95)),
                          'measurement': 'Local CPU inference on a repeated public still image; not mobile end-to-end FPS.'}
         pool.release('official-fixture-' + layer)
-    path = ROOT / 'docs' / 'vision-smoke.json'
-    path.write_text(json.dumps(report, indent=2) + '\n')
+    output.write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps(report, indent=2))
 
 
-if __name__ == '__main__': main()
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', type=Path, default=ROOT / 'docs' / 'vision-smoke.json')
+    main(parser.parse_args().output)

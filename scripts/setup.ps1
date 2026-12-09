@@ -15,4 +15,4 @@ if (-not $SkipInstall) {
 }
 & .venv/Scripts/python.exe scripts/bootstrap.py --models
 if ($LASTEXITCODE -ne 0) { throw 'Server preparation failed.' }
-Write-Host 'Setup complete. Start with: .venv/Scripts/python.exe scripts/start.py --local --backend matlab-engine'
+Write-Host 'Setup complete. Start with: .venv/Scripts/python.exe scripts/start.py --local --backend auto'

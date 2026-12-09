@@ -40,8 +40,14 @@ void main() {
     () {
       expect(faceRecordingPrompt(0), contains('relaxed'));
       expect(faceRecordingPrompt(1499), contains('relaxed'));
-      expect(faceRecordingPrompt(1500), 'Smile and hold it.');
-      expect(faceRecordingPrompt(2999), 'Smile and hold it.');
+      expect(
+        faceRecordingPrompt(1500),
+        'Hold a smile with your mouth mostly closed.',
+      );
+      expect(
+        faceRecordingPrompt(2999),
+        'Hold a smile with your mouth mostly closed.',
+      );
       expect(faceRecordingPrompt(3000), 'Relax your face again.');
       expect(faceRecordingPrompt(4000), 'Open your mouth and hold it.');
       expect(faceRecordingPrompt(5499), 'Open your mouth and hold it.');

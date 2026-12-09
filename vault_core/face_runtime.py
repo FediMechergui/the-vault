@@ -13,7 +13,7 @@ import cv2
 import mediapipe as mp
 import numpy as np
 from PIL import Image
-from .face import FACE_MODEL, prepare_face
+from .face import FACE_MODEL, expression_pose, prepare_face
 from .face_models import MODEL_DIR, verified
 from .signals import LandmarkFilter
 
@@ -55,18 +55,25 @@ class FacePipeline:
         bgr = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
         if bgr is None:
             raise ValueError("Invalid JPEG")
-        if np.mean(bgr) < 22:
-            return self._quality("Find a brighter spot")
         h, w = bgr.shape[:2]
         self.detector.setInputSize((w, h))
         _, faces = self.detector.detect(bgr)
         if faces is None or len(faces) == 0:
+            if np.mean(bgr) < 22:
+                return self._quality("Find a brighter spot")
             return self._quality("Bring your face into frame")
         if len(faces) != 1:
             return self._quality("Only one person should be in frame")
         x, y, fw, fh = faces[0, :4]
-        if min(fw, fh) < 70 or x < 0 or y < 0 or x + fw > w or y + fh > h:
-            return self._quality("Move closer and keep your whole face in frame")
+        if x < 0 or y < 0 or x + fw > w or y + fh > h:
+            return self._quality("Center your face and step back until your whole face is in frame")
+        if min(fw, fh) < 70:
+            return self._quality("Move closer to the camera")
+        face_pixels = bgr[int(y):int(np.ceil(y + fh)), int(x):int(np.ceil(x + fw))]
+        # A dark background alone should never discard a lit face. For scenes
+        # that passed the original cutoff, let the landmark and identity models run.
+        if np.mean(face_pixels) < 22 and np.mean(bgr) < 22:
+            return self._quality("Find a brighter spot")
         rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
         result = self.landmarker.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), timestamp)
         if len(result.face_landmarks) != 1 or not result.face_blendshapes:
@@ -84,15 +91,14 @@ class FacePipeline:
         blends = sorted(result.face_blendshapes[0], key=lambda b: b.index)
         if len(blends) != 52 or [b.index for b in blends] != list(range(52)):
             raise ValueError("Unexpected expression model output")
-        named = {b.category_name: float(b.score) for b in blends}
-        blink = min(named.get("eyeBlinkLeft", 0), named.get("eyeBlinkRight", 0))
+        features = [float(b.score) for b in blends]
+        blink = min(features[9], features[10])
         center = (points[234] + points[454]) / 2
         width = np.linalg.norm(points[234] - points[454])
-        smile = (named.get("mouthSmileLeft", 0) + named.get("mouthSmileRight", 0)) / 2
-        mouth = named.get("jawOpen", 0)
-        gesture = "mouth open" if mouth >= .4 else "smile" if smile >= .4 else "blink" if blink > .55 else "relaxed"
+        pose = expression_pose(features)
+        gesture = "blink" if pose == "relaxed" and blink > .55 else pose or "between poses"
         return {"quality": True, "message": "Face and expressions tracked", "landmarks": points.tolist(),
-                "features": [float(b.score) for b in blends], "identity": embedding.tolist(), "model": FACE_MODEL,
+                "features": features, "identity": embedding.tolist(), "model": FACE_MODEL,
                 "blink": blink, "yaw": float(-(points[1, 0] - center[0]) / max(width, 1e-5)),
                 "depth_ok": bool(np.ptp(points[:, 2]) > .015), "gesture": gesture}
 
@@ -148,7 +154,11 @@ def capture_webcam_json(camera_index=0, duration_ms=6500, liveness=False):
                     started = now
             else:
                 elapsed = (now - started) * 1000
-                prompt = "Relax" if elapsed < 1500 else "Smile" if elapsed < 3000 else "Relax" if elapsed < 4000 else "Open your mouth" if elapsed < 5500 else "Relax"
+                prompt = "Relax"
+                if 1500 <= elapsed < 3000:
+                    prompt = "Smile with your mouth mostly closed"
+                elif 4000 <= elapsed < 5500:
+                    prompt = "Open your mouth"
                 if elapsed >= int(duration_ms):
                     break
                 if data["quality"]:

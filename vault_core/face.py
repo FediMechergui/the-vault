@@ -24,22 +24,38 @@ def compatible(template):
             and template.get("expression_sequence") == EXPRESSION_SEQUENCE)
 
 
+def expression_pose(blendshapes):
+    """Classify one frame for both the live prompt and the recorded sequence."""
+    smile = (blendshapes[44] + blendshapes[45]) / 2
+    mouth = blendshapes[25]
+    if mouth >= 0.4:
+        return "mouth open"
+    if smile >= 0.4 and mouth < 0.35:
+        return "smile"
+    if smile < 0.25 and mouth < 0.25:
+        return "relaxed"
+    return None
+
+
 def prepare_face(capture):
     if capture.get("model") != FACE_MODEL:
         raise ValueError("Face model changed; record your face again")
-    t = np.asarray(capture["times"], dtype=float) / 1000
+    times_ms = np.asarray(capture["times"], dtype=float)
     x = matrix(capture["values"], minimum=20)
-    if t.ndim != 1 or len(t) != len(x) or not np.isfinite(t).all() or np.any(np.diff(t) <= 0):
+    if (times_ms.ndim != 1 or len(times_ms) != len(x) or not np.isfinite(times_ms).all()
+            or np.any(np.diff(times_ms) <= 0)):
         raise ValueError("Invalid capture timing")
-    duration = float(t[-1] - t[0])
+    # Keep phone timestamps in milliseconds so exact hold and gap limits stay inclusive.
+    times_ms = times_ms - times_ms[0]
+    duration = float(times_ms[-1] / 1000)
     if not 5.0 <= duration <= 8.0:
         raise ValueError("Keep your face visible for the whole 6.5-second recording")
-    if np.max(np.diff(t)) > 0.8:
+    if np.max(np.diff(times_ms)) > 800:
         raise ValueError("Tracking lost for too long; please retry")
     if x.shape[1] != 52 or np.any((x < 0) | (x > 1)):
         raise ValueError("Invalid facial expressions")
     embeddings = matrix(capture["identity"], minimum=20)
-    if embeddings.shape != (len(t), 128):
+    if embeddings.shape != (len(times_ms), 128):
         raise ValueError("Invalid face identity samples")
     norms = np.linalg.norm(embeddings, axis=1, keepdims=True)
     if np.any(norms < 1e-8):
@@ -54,21 +70,18 @@ def prepare_face(capture):
         raise ValueError("Keep the same person in frame throughout the recording")
     # Explicit ordered expression checks prevent an almost-neutral sequence from
     # passing a distance averaged across quiet blendshape channels.
-    smile = (x[:, 44] + x[:, 45]) / 2
-    mouth = x[:, 25]
-    labels = np.where(mouth >= 0.4, 2, np.where((smile >= 0.4) & (mouth < 0.35), 1,
-                      np.where((smile < 0.25) & (mouth < 0.25), 0, -1)))
+    labels = [expression_pose(frame) for frame in x]
     stable = []
     start = 0
     for end in range(1, len(labels) + 1):
         if end == len(labels) or labels[end] != labels[start]:
-            if labels[start] >= 0 and t[end - 1] - t[start] >= 0.2:
-                if not stable or stable[-1] != int(labels[start]):
-                    stable.append(int(labels[start]))
+            if labels[start] is not None and times_ms[end - 1] - times_ms[start] >= 200:
+                if not stable or stable[-1] != labels[start]:
+                    stable.append(labels[start])
             start = end
-    if stable != [0, 1, 0, 2, 0]:
+    if stable != ["relaxed", "smile", "relaxed", "mouth open", "relaxed"]:
         raise ValueError("Follow the expressions: relax, smile, relax, open mouth, relax")
-    signal = resample(smooth(resample(x[:, EXPRESSION_COLUMNS], 96, t)))
+    signal = resample(smooth(resample(x[:, EXPRESSION_COLUMNS], 96, times_ms)))
     return {"signal": signal.tolist(), "identity": center.tolist(),
             "identity_frames": embeddings.tolist(), "duration": duration}
 

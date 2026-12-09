@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'api.dart';
+import 'browser_frame_stub.dart'
+    if (dart.library.js_interop) 'browser_frame_web.dart';
 import 'design.dart';
 import 'frame_encoder.dart';
 import 'response_deadline.dart';
@@ -15,7 +17,7 @@ import 'screens.dart' show demoMode;
 
 String faceRecordingPrompt(int elapsedMs) {
   if (elapsedMs < 1500) return 'Face forward. Keep your face relaxed.';
-  if (elapsedMs < 3000) return 'Smile and hold it.';
+  if (elapsedMs < 3000) return 'Hold a smile with your mouth mostly closed.';
   if (elapsedMs < 4000) return 'Relax your face again.';
   if (elapsedMs < 5500) return 'Open your mouth and hold it.';
   return 'Close your mouth. Relax your face.';
@@ -196,8 +198,9 @@ class _CaptureScreenState extends State<CaptureScreen>
     if (!canSend || camera?.value.isInitialized != true) return;
     sending = true;
     try {
+      final mirrored = previewMirrored;
       final file = await camera!.takePicture();
-      _send(await file.readAsBytes());
+      _send(await encodeBrowserFrame(file.path, mirrored: mirrored));
     } catch (_) {
       _fail(
         'Browser camera capture failed. Check camera permission and use HTTPS or localhost.',
@@ -207,14 +210,16 @@ class _CaptureScreenState extends State<CaptureScreen>
     }
   }
 
+  bool get previewMirrored {
+    final lens = camera?.description.lensDirection;
+    return lens == CameraLensDirection.front ||
+        (kIsWeb && lens == CameraLensDirection.external);
+  }
+
   void _send(Uint8List jpeg) {
     if (!mounted || stopped || socket == null) return;
     lastSent = DateTime.now().millisecondsSinceEpoch;
-    final bytes = Uint8List(12 + jpeg.length);
-    final header = ByteData.sublistView(bytes);
-    header.setUint32(0, frameId++);
-    header.setUint64(4, lastSent);
-    bytes.setRange(12, bytes.length, jpeg);
+    final bytes = framePacket(frameId++, lastSent, jpeg);
     awaiting = true;
     frameDeadline.start();
     socket!.sink.add(bytes);
@@ -572,9 +577,7 @@ class _CaptureScreenState extends State<CaptureScreen>
                                     points: landmarks,
                                     quality: quality,
                                     demo: demoMode,
-                                    mirror:
-                                        camera?.description.lensDirection ==
-                                        CameraLensDirection.front,
+                                    mirror: previewMirrored,
                                   ),
                                 ),
                                 Positioned(

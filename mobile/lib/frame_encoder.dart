@@ -2,6 +2,18 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
+Uint8List framePacket(int frameId, int timestampMs, Uint8List jpeg) {
+  final bytes = Uint8List(12 + jpeg.length);
+  final header = ByteData.sublistView(bytes);
+  header.setUint32(0, frameId);
+  // Dart's JavaScript runtime only supports 32-bit integer DataView accessors.
+  const wordSize = 0x100000000;
+  header.setUint32(4, timestampMs ~/ wordSize);
+  header.setUint32(8, timestampMs % wordSize);
+  bytes.setRange(12, bytes.length, jpeg);
+  return bytes;
+}
+
 Uint8List encodeFrame(Map<String, dynamic> frame) {
   final width = frame['width'] as int, height = frame['height'] as int;
   final planes = (frame['planes'] as List).cast<Uint8List>();

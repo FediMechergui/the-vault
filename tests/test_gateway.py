@@ -265,7 +265,7 @@ def test_enrollment_quality_failure_allows_fresh_recording(env):
     assert client.post('/api/v1/enroll/face/commit', headers=headers, json={'session_id': sid}).status_code == 200
 
 
-def test_empty_capture_reports_face_visibility_not_model_change(env):
+def test_empty_capture_reports_no_arrivals(env):
     client, app, _ = env
     account, headers = user(client)
     session = client.post('/api/v1/enroll/face/start', headers=headers, json={'user_id': account['id']}).json()
@@ -276,6 +276,42 @@ def test_empty_capture_reports_face_visibility_not_model_change(env):
         assert ws.receive_json()['type'] == 'capturing'
         ws.send_json({'type':'finish'})
         reply = ws.receive_json()
-        assert reply['type'] == 'quality_error' and 'visible' in reply['message']
+        assert reply['type'] == 'quality_error' and 'No camera frames' in reply['message']
         ws.send_json({'type':'begin'})
         assert ws.receive_json()['type'] == 'capturing'
+
+
+def test_finish_reports_capture_stage_and_resets_counts_on_retry(env, monkeypatch):
+    client, app, _ = env
+    account, headers = user(client)
+    session = client.post('/api/v1/enroll/face/start', headers=headers, json={'user_id': account['id']}).json()
+    original = FakeVision.extract
+
+    async def extract(self, sid, layer, jpeg, timestamp):
+        if jpeg == b'blank-frame':
+            return {'quality': False, 'landmarks': [], 'message': 'Bring your face into frame'}
+        if jpeg == b'failed-frame':
+            raise RuntimeError('private internal details')
+        return await original(self, sid, layer, jpeg, timestamp)
+
+    monkeypatch.setattr(FakeVision, 'extract', extract)
+    frame_id = 0
+    with client.websocket_connect('/ws/stream/' + session['session_id']) as ws:
+        ws.send_json({'token': session['session_token']})
+        assert ws.receive_json()['type'] == 'ready'
+        for frames, count, reason in [
+            ([b'blank-frame', b'blank-frame'], '0 of 2', 'Bring your face into frame'),
+            ([b'failed-frame'], '0 of 1', 'Face tracking on the PC is unavailable'),
+            ([b'00000000', b'blank-frame'], '1 of 2', '20 finite samples'),
+        ]:
+            ws.send_json({'type': 'begin'})
+            assert ws.receive_json()['type'] == 'capturing'
+            for jpeg in frames:
+                frame_id += 1
+                ws.send_bytes(struct.pack('>IQ', frame_id, frame_id * 108) + jpeg)
+                assert ws.receive_json()['type'] == ('error' if jpeg == b'failed-frame' else 'tracking')
+            ws.send_json({'type': 'finish'})
+            result = ws.receive_json()
+            assert result['type'] == 'quality_error'
+            assert count in result['message'] and reason in result['message']
+            assert 'private internal details' not in result['message']

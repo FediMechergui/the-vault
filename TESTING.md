@@ -6,15 +6,15 @@ THE VAULT Face uses a new signing key and Android app ID because the old key was
 
 ## 1. Start the computer
 
-From the extracted project folder, after installation:
+After installation, double-click `Start THE VAULT.cmd` in the project folder. It selects the Python reference scorer when desktop MATLAB is absent. To select Python explicitly in PowerShell, run:
 
 ```powershell
-& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend matlab-engine
+& .\.venv\Scripts\python.exe .\scripts\start.py --local --backend python-reference
 ```
 
-If MATLAB is not installed, use `--backend python-reference` to try the same AI with the tested Python matcher. This is explicitly a non-MATLAB run.
+The terminal should identify `python-reference`. This mode runs the same face detector, landmarker and identity model as the MATLAB configuration.
 
-Expected for MATLAB mode: the terminal identifies `matlab-engine`, the scorer starts successfully, and the gateway remains running. If MATLAB is elsewhere, add `--matlab-root 'PATH-PRINTED-BY-matlabroot'`. Keep the terminal open.
+For a licensed desktop MATLAB install, choose `--backend matlab-engine`. If MATLAB is elsewhere, add `--matlab-root 'PATH-PRINTED-BY-matlabroot'`. Keep the terminal open in either mode.
 
 ## 2. Connect the phone
 
@@ -81,6 +81,8 @@ The widgets test the new guided prompts, one-take commit, reenrollment routing, 
 
 | Symptom | Next step |
 | --- | --- |
+| The camera preview works but Record stays disabled | Under Settings, enable Demonstration mode and return to capture. Look for **468 landmarks** and “Face and expressions tracked.” If the count stays at zero, follow the tracking message under the preview. For a cropped face, center it and step back until the whole face fits. |
+| Landmarks appear, but the take is rejected | Read the tracked-frame count and the reason shown at the end. If the expression sequence failed, watch the live label change to relaxed → smile → relaxed → mouth open → relaxed. Hold the smile with your mouth mostly closed. “Between poses” counts as a transition. |
 | Python path is not recognized | Open the extracted project root and run `scripts/setup.ps1` |
 | MATLAB not found | In MATLAB run `matlabroot`; pass that directory with `--matlab-root` |
 | Licence error | Activate desktop MATLAB as the same Windows user; the app cannot supply a licence |
@@ -98,6 +100,10 @@ The widgets test the new guided prompts, one-take commit, reenrollment routing, 
 For a failed trial, record the phone model, Android version, app version, server version, the exact displayed message and whether the preview remains visible. Do not post biometric feature dumps, raw face video or private keys in an issue.
 
 ## Evidence limits for this change
+
+In the cloud, the Python reference server received a public test portrait over TLS and WebSocket and processed it with the real vision service. With a well-lit face against a dark background, the original server returned zero landmarks and “Find a brighter spot.” The patched server returned 468 landmarks for the same JPEG. A blank frame returned zero. Repeating the portrait for a 6.5-second enrollment tracked all 68 frames in the final run and produced the expected expression-sequence rejection. The automated inference check in `scripts/verify_vision.py` includes a dark-background case.
+
+The patched Python suite passed 67 tests. Android-style YUV frames with padded rows and 90° and 270° sensor rotations also passed through the Dart encoder and real models. The Flutter JavaScript release ran in Chromium with the public portrait as its camera input. The capture screen received four consecutive quality-positive responses containing 468 landmarks apiece. Physical phone capture, live-person enrollment and native MATLAB execution remain unverified.
 
 On 30 November 2026: **56 Python tests, 16 Flutter tests and four Android discovery tests passed**, Flutter analysis reported no issues, and a real local TLS/gRPC smoke test passed with the explicit Python reference scorer. Migration was checked for correct copying, preservation of the old folder and refusal to overwrite an initialized destination. Native MATLAB is not included in those pass counts.
 

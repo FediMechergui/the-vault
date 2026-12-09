@@ -59,6 +59,24 @@ c.values(:) = 0;
 verifyError(testCase,@()prepare_face_capture(c),'vault:Quality');
 end
 
+function testPhoneTimingLimits(testCase)
+offsets = [0,100,900:100:6400]';
+c = sample_capture();
+c.times = 1796820000000 + offsets;
+c.identity = repmat(c.identity(1,:),numel(offsets),1);
+c.values = zeros(numel(offsets),52);
+c.values(offsets>=1400 & offsets<=1600,45:46) = 0.75;
+c.values(offsets>=4000 & offsets<=5500,26) = 0.75;
+prepared = prepare_face_capture(c);
+verifyEqual(testCase,prepared.duration,6.4);
+
+shortHold = c;
+shortHold.times(offsets==1600) = shortHold.times(offsets==1600)-1;
+verifyError(testCase,@()prepare_face_capture(shortHold),'vault:Quality');
+c.times(2) = c.times(2)-1;
+verifyError(testCase,@()prepare_face_capture(c),'vault:Quality');
+end
+
 function testOldTemplateRequiresEnrollment(testCase)
 c = sample_capture();
 template = enroll_template('face',{c});
